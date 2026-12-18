@@ -1,0 +1,16 @@
+{
+  "name": "闲庭斗地主",
+  "short_name": "闲庭斗地主",
+  "lang": "zh-CN",
+  "id": "./doudizhu.html",
+  "start_url": "./doudizhu.html",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0b2521",
+  "background_color": "#092521",
+  "icons": [
+    {"src":"ddz-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"ddz-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"ddz-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
