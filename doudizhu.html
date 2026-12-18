@@ -277,6 +277,131 @@ footer{height:72px}footer .avatar{width:44px}.seat{gap:8px}
   main{min-height:508px}
   .center{top:37%}
 }
+/* Keep the cards and controls together as the mobile browser bars expand. */
+@media (orientation:landscape) and (max-height:650px){
+  body{
+    --bar:clamp(40px,13dvh,58px);
+    --foot:clamp(44px,14dvh,64px);
+    --hand-height:min(27dvh,14vw,150px);
+    --controls:clamp(36px,11dvh,48px);
+    --arena:calc(100dvh - var(--bar) - var(--foot) - var(--hand-height) - var(--controls) - 30px);
+  }
+  header,footer{padding-inline:3vw}
+  header{height:var(--bar)}
+  .logo{font-size:25px;margin-right:6px}
+  h1{font-size:18px;letter-spacing:1px}
+  .version,nav span{display:none}
+  nav{gap:5px}
+  nav button,#install{padding:7px}
+  main,.lobby main{height:calc(100dvh - var(--bar));min-height:0}
+  main:before,main:after{inset:5px 1vw calc(var(--foot) + 4px);border-radius:30px}
+  .lobby main:before,.lobby main:after{bottom:5px}
+  main:after{display:none}
+  .lobby #welcome{
+    display:grid;grid-template-columns:auto auto;align-content:center;
+    gap:clamp(12px,5dvh,34px) 4vw;justify-items:center
+  }
+  .aces{display:none}
+  #welcome h2,#portraits{grid-column:1/-1}
+  #welcome h2{font-size:clamp(18px,5.7dvh,28px)}
+  #portraits{grid-template-columns:repeat(6,1fr);gap:2.4vw}
+  .portrait{gap:10px;font-size:14px}
+  .portrait .avatar{width:min(10.5vw,21dvh,102px)}
+  #difficulty{justify-self:end;gap:8px;font-size:14px}
+  #difficulty button{min-width:clamp(48px,9vw,86px);padding:7px}
+  #start{justify-self:start;width:clamp(120px,23vw,210px);font-size:17px;padding:9px}
+  .kitty{
+    position:fixed;top:calc(var(--bar) / 2);transform:translate(-50%,-50%);
+    display:flex;gap:7px;font-size:12px;letter-spacing:1px
+  }
+  .backs{gap:4px;padding:0;background:none;box-shadow:none}
+  .back,.backs .card{width:calc((var(--bar) - 6px)*.71)}
+  .back{border-width:2px}
+  .back:before{font-size:12px}
+  .bot{
+    top:calc(var(--arena)/2);transform:translateY(-50%);display:grid;
+    grid-template-columns:auto auto;gap:4px 10px;min-width:0;font-size:14px
+  }
+  #seat1{left:3.5%}
+  #seat2{right:3.5%}
+  #seat2 .avatar{grid-area:1/2}
+  .bot .avatar{width:clamp(36px,14dvh,75px)}
+  .seat .role{padding:1px 6px;font-size:11px;bottom:-5px}
+  .seat .name{margin:0 0 2px}
+  .count{height:22px;font-size:14px;min-width:46px}
+  .say{grid-column:1/-1;text-align:center;height:18px;font-size:13px}
+  .say:empty{visibility:hidden}
+  .played,.mark{top:calc(var(--arena)/2);transform:translate(-50%,-50%)}
+  .mark{font-size:clamp(22px,8dvh,42px)}
+  .played{
+    --played-width:min(11dvh,calc((var(--arena) - 10px)*.71),55px);
+    width:max-content;flex-wrap:nowrap
+  }
+  .played .card{width:var(--played-width)}
+  .played .card+.card{margin-left:calc(var(--step) - var(--played-width))}
+  .center{top:var(--arena);height:var(--controls);display:flex;align-items:center;justify-content:center;gap:2vw}
+  .turn-info{gap:6px}
+  #status{font-size:clamp(14px,2vw,18px);letter-spacing:0;min-height:0}
+  #actions{margin:0;gap:1.4vw}
+  #actions:empty{display:none}
+  #actions .action{min-width:clamp(56px,11.5vw,110px);height:var(--controls);font-size:16px;padding:0 6px}
+  #hand{
+    --card-width:calc(var(--hand-height)*.71);
+    display:flex;bottom:calc(var(--foot) + 6px);padding:0
+  }
+  #hand .card{width:var(--card-width);margin-top:0;transform:none}
+  #hand .card+.card{margin-left:calc(var(--step) - var(--card-width))}
+  #hand .chosen{transform:translateY(-11px)}
+  #hand .corner:not(.joker),#hand .corner small{font-size:min(35cqw,calc(var(--step)*.8))}
+  #hand .card:not(:last-child) .pip{display:none}
+  footer{height:var(--foot)}
+  footer .avatar{width:calc(var(--foot) - 14px)}
+  footer .seat{gap:10px;font-size:13px}
+  .score,.stats b{font-size:15px}
+  .stats{font-size:13px;gap:12px}
+  .stats b{margin-left:4px}
+  #tools>button{padding:7px 12px;font-size:14px}
+  #bubble{position:fixed;top:calc(var(--bar)/2);transform:translate(-50%,-50%);padding:5px 10px;font-size:13px}
+  dialog{max-height:94dvh;overflow:auto;padding:16px 24px}
+  dialog h2{font-size:20px;margin-bottom:8px}
+  dialog p{margin:6px 0;line-height:1.5}
+  dialog .action{margin-top:6px}
+}
+@media (orientation:landscape) and (max-height:310px){
+  body{--hand-height:24dvh;--foot:42px;--bar:38px}
+  .bot .avatar{width:34px}
+  .bot{gap:2px 7px}
+  .say{font-size:12px;height:16px}
+}
+@media (orientation:landscape) and (max-width:550px){
+  .kitty{font-size:0;gap:0}
+  nav{gap:2px}
+  nav button{padding:6px}
+  .portrait .avatar{width:10vw}
+  .portrait{font-size:12px}
+  #difficulty{font-size:12px}
+  #difficulty button{min-width:42px}
+  #actions .action{min-width:10.5vw;font-size:14px}
+  .bot{gap:4px}
+  .bot .avatar{width:36px}
+  .seat .role{padding-inline:4px}
+  #tools>button{padding-inline:7px}
+  .stats{gap:1px 6px;font-size:11px;line-height:1.25}
+  .stats b{font-size:13px}
+}
+@media (orientation:landscape) and (max-height:275px){
+  body{--controls:32px;--hand-height:22dvh}
+  .bot{grid-template-columns:auto auto auto;align-items:center}
+  #seat2 .avatar{grid-area:1/3}
+  #seat2 .say{grid-area:1/1}
+  .say{grid-column:auto;width:28px;height:auto;line-height:1.2}
+  .lobby #welcome{gap:8px 3vw}
+  .portrait{gap:5px}
+  .portrait .avatar{width:18dvh}
+  #welcome h2{font-size:16px}
+  #start{font-size:15px;padding:6px}
+  #difficulty button{padding-block:5px}
+}
 </style>
 </head>
 <body class="lobby">
@@ -949,15 +1074,19 @@ function submit(){
 }
 function layout(){
   const n=game.hands[0].length
-  const mobile=innerWidth<=760
-  const cols=mobile && n>10 ? Math.ceil(n/2) : Math.max(n,1)
+  const handStyle=getComputedStyle($('hand'))
+  const stacked=handStyle.display==='grid'
+  const landscape=handStyle.getPropertyValue('--card-width')!==''
+  const cols=stacked && n>10 ? Math.ceil(n/2) : Math.max(n,1)
   const width=$('hand').firstElementChild?.offsetWidth || 0
-  const step=Math.min(width*.56,(innerWidth*.93-width)/Math.max(1,cols-1))
+  const spread=landscape ? .68 : .56
+  const step=Math.min(width*spread,(innerWidth*.93-width)/Math.max(1,cols-1))
   $('hand').style.setProperty('--columns',cols)
   $('hand').style.setProperty('--step',step+'px')
   const m=$('played').children.length
   const small=$('played').firstElementChild?.offsetWidth || 0
-  $('played').style.setProperty('--step',Math.min(small*.56,(innerWidth*.69-small)/Math.max(1,m-1))+'px')
+  const space=landscape ? innerWidth-$('seat1').offsetWidth*2-innerWidth*.09 : innerWidth*.69
+  $('played').style.setProperty('--step',Math.min(small*.56,(space-small)/Math.max(1,m-1))+'px')
 }
 function render(message){
   const g=game
