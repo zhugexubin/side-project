@@ -8,11 +8,11 @@ function section(start,end){
   assert(from>=0 && to>from)
   return html.slice(from,to)
 }
-const {options,decideMove,rank}=new Function(
+const {options,decideMove,planMoves,passWeight,rank}=new Function(
   section('const rank =','function wildLabel')+
   section('function patterns',"const key='xianting")+
   section('function handPlanner','function robot()')+
-  'return {options,decideMove,rank}'
+  'return {options,decideMove,planMoves,passWeight,rank}'
 )()
 
 const ranks='3456789TJQKA2xy'
@@ -90,4 +90,40 @@ test('take the lead with a bomb if the remaining straight can go out',()=>{
     assert.equal(choose(level,'3333456789',{last:'A'}).type,'炸弹')
     assert.equal(choose(level,'3456789xy',{last:'2'}).type,'王炸')
   }
+})
+
+test('lookahead cashes a high card before exposing a vulnerable straight',()=>{
+  // No unseen single beats 2, but 6789T could beat 34567. The next farmer
+  // has one card. Only the counts and the union of opposing cards are public.
+  const hand=[0,4,8,12,16,52,48]
+  const unseen=[13,17,20,24,28,32,36,37]
+  const g={
+    turn:0,land:0,owner:-1,wild:-1,last:null,kitty:[],passes:[],
+    hands:[hand,{length:1},{length:7}],
+    played:Array.from({length:54},(_,i)=>i).filter(id=>!hand.includes(id) && !unseen.includes(id))
+  }
+  const moves=options(hand,null)
+  const snapshot=JSON.stringify(g)
+  const search=planMoves(g,moves,'大师')
+  let step=search.next()
+  assert.equal(step.value.type,'顺子')
+  let samples=0
+  while(!step.done){
+    assert(moves.includes(step.value))
+    step=search.next()
+    samples++
+  }
+  assert(samples>1)
+  assert.equal(step.value.type,'单张')
+  assert.equal(step.value.high,12)
+  assert.equal(decideMove(g,moves,'大师'),step.value)
+  assert.equal(JSON.stringify(g),snapshot)
+})
+
+test('a previous pass is soft evidence and applies only to the passing seat',()=>{
+  const t={passes:[{seat:2,high:11,size:2}]}
+  assert.equal(passWeight(t,1,[48,49]),1)
+  assert.equal(passWeight(t,2,[48,44]),1)
+  const weight=passWeight(t,2,[48,49])
+  assert(weight>0 && weight<1)
 })

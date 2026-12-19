@@ -862,7 +862,7 @@ function movePhrase(move){
 }
 const turnDuration=30000
 let game,timer,legal,selected,hint
-let deadline,actionAt,pausedTime=null
+let deadline,actionAt,pausedTime=null,search,suggestion
 function tick(){
   const remaining=deadline-performance.now()
   if(remaining<=0){
@@ -880,15 +880,25 @@ function tick(){
   const nextSecond=remaining-(seconds-1)*1000
   const thinkingTime=actionAt-performance.now()
   if(thinkingTime<=0){
-    robot()
+    if(suggestion===undefined) robot()
+    else play(suggestion)
     return
   }
-  timer=setTimeout(tick,Math.ceil(Math.min(nextSecond,thinkingTime)))
+  // Run one sample per timer slice during the existing thinking delay. The
+  // same timer cancels on pause, restart, or a change in auto-play.
+  if(search){
+    const step=search.next()
+    suggestion=step.value
+    if(step.done) search=null
+  }
+  timer=setTimeout(tick,Math.ceil(Math.min(nextSecond,actionAt-performance.now(),search?12:Infinity)))
 }
 function scheduleTurn(remaining=turnDuration){
   const automatic=game.turn!==0 || game.auto
   const delay=record.sound?game.wait:950
   actionAt=automatic?performance.now()+delay:Infinity
+  suggestion=undefined
+  search=automatic && game.phase==='play' ? planMoves(game,legal,game.turn===0?'困难':record.level) : null
   if(game.phase==='play'){
     deadline=performance.now()+remaining
     tick()
@@ -908,7 +918,7 @@ function deal(message='请叫分，竞选地主'){
   game={hands:[0,1,2].map(i=>sortCards(deck.slice(i*17,i*17+17))),kitty:deck.slice(51),
     wild:record.mode==='癞子'?Math.floor(Math.random()*13):-1,
     phase:'bid',auto:game?.auto ?? false,wait:1250,turn:0,land:-1,bid:0,say:['','',''],last:null,owner:-1,
-    played:[],plays:[0,0,0],bombs:0,spring:'',mult:1}
+    passes:[],played:[],plays:[0,0,0],bombs:0,spring:'',mult:1}
   advance(message)
 }
 function bid(value){
@@ -953,6 +963,12 @@ function play(move){
       return
     }
   }else{
+    // Passing a high single or pair back to the opposing side is evidence,
+    // not proof, that the player lacks a higher reply.
+    if((i+1)%3===g.owner && (i===g.land || g.owner===g.land) &&
+        g.last.high>=8 && ['单张','对子'].includes(g.last.type)){
+      g.passes.push({seat:i,high:g.last.high,size:g.last.cards.length})
+    }
     g.say[i]='不出'
   }
   g.wait=1150
@@ -1056,7 +1072,7 @@ function publicTable(g){
   const known=kitty.filter(id=>!seen.has(id))
   const unseen=[]
   for(let id=0;id<54;id++) if(!seen.has(id)) unseen.push(id)
-  return {turn,land,last,owner,wild,hand,sizes,known,unseen}
+  return {turn,land,last,owner,wild,hand,sizes,known,unseen,passes:g.passes ?? []}
 }
 
 // For small endgames, try every split of the unseen cards that respects the
@@ -1121,7 +1137,7 @@ function endgame(t,moves,preferred){
     hands[other]=pool^split
     for(let i=0;i<choices.length;i++){
       if(after(turn,choices[i],top,owner)===(turn===land)) scores[i]++
-      if(budget<0) return preferred
+      if(budget<0) return undefined
     }
   }
   const best=Math.max(...scores)
@@ -1130,7 +1146,175 @@ function endgame(t,moves,preferred){
   return choices[scores.indexOf(best)]?.move ?? null
 }
 
-function tacticalMove(t,moves,level){
+// Build a small policy for each simulated hand. Cache the remaining legal
+// combinations by rank counts, so alternate lines can rejoin the same state.
+function simulationHand(hand,wild){
+  const shapes=patterns(hand,wild)
+  const planner=handPlanner(hand,shapes,3500)
+  const counts=Array(15).fill(0)
+  for(const id of hand) counts[rank(id)]++
+  const states=new Map()
+  function position(used,counts){
+    const key=counts.join('')
+    if(states.has(key)) return states.get(key)
+    const size=hand.length-used.length
+    const choices=[]
+    const state={size,choices}
+    states.set(key,state)
+    for(const move of shapes){
+      const n=move.cards.length
+      if(n>size) continue
+      let valid=true, penalty=0
+      for(const id of move.cards){
+        const r=rank(id)
+        if(--counts[r]<0) valid=false
+        if(r>=11) penalty+=2*(r-10)
+        if(r===wild) penalty+=3
+      }
+      for(const id of move.cards){
+        const r=rank(id)
+        if(counts[r]===3) penalty+=45
+        counts[r]++
+      }
+      if(!valid) continue
+      const entry={move,bomb:power(move),penalty}
+      choices.push(entry)
+    }
+    return state
+  }
+  // Lazily build only those positions actually visited during a playout.
+  return function start(){
+    const used=[]
+    const left=counts.slice()
+    return {
+      get size(){return hand.length-used.length},
+      play(m){
+        for(const id of m.cards) left[rank(id)]--
+        used.push(...m.cards)
+      },
+      pick(last,allyLead,threat,feed){
+        const state=position(used,left)
+        let best=null, score=Infinity
+        for(const a of state.choices){
+          const {move,bomb}=a
+          if(last && !beats(move,last)) continue
+          const n=move.cards.length
+          if(n===state.size) return move
+          if(allyLead && !threat) continue
+          const high=move.high
+          const turns=a.turns ??= planner(used.concat(move.cards))
+          if(last && bomb && !threat && turns>2) continue
+          let cost=turns*32 + high - n*3 + a.penalty
+          if(bomb) cost+=45
+          if(turns===1) cost=-n*3-high*2-(bomb || high>=12?65:0)
+          if(threat===n && !bomb) cost+=200-high*12
+          if(!last && n===feed && high<10) cost-=100
+          if(score>cost){best=move;score=cost}
+        }
+        return best
+      }
+    }
+  }
+}
+
+function simulate(t,models,first){
+  const seats=models.map(start=>start())
+  let i=t.turn, last=t.last, owner=t.owner, move=first
+  // At least one card leaves the table every three actions.
+  for(let ply=0;ply<54*3;ply++){
+    if(move){
+      seats[i].play(move)
+      if(!seats[i].size) return (i===t.land)===(t.turn===t.land)
+      owner=i
+      last=move
+    }
+    i=(i+1)%3
+    if(i===owner) last=null
+    const next=(i+1)%3
+    const farmer=i!==t.land
+    const allyLead=last && farmer && owner!==t.land
+    const feed=farmer && next!==t.land && seats[next].size<=2 ? seats[next].size : 0
+    const left=farmer?seats[t.land].size:Math.min(seats[next].size,seats[(i+2)%3].size)
+    const threat=left<=2 && (!allyLead || (next===t.land && left===last.cards.length))?left:0
+    move=seats[i].pick(last,allyLead,threat,feed)
+  }
+  return false
+}
+
+// Keep all possible deals in play, but give less weight to deals where a
+// player could readily have stopped an opponent on an earlier trick.
+function passWeight(t,seat,hand){
+  if(!t.passes.length) return 1
+  const counts=Array(15).fill(0)
+  for(const id of hand) counts[rank(id)]++
+  let weight=1
+  for(const pass of t.passes){
+    if(pass.seat!==seat) continue
+    if(counts.some((n,r)=>r>pass.high && n>=pass.size)) weight*=.6
+  }
+  return Math.max(.25,weight)
+}
+
+// Evaluate all candidates against the same hidden-card distributions. Known
+// bottom cards stay with the landlord. The seed depends only on visible cards.
+function* lookAhead(t,choices,preferred,level){
+  const {turn,land,wild,hand,known,unseen,sizes,last}=t
+  const next=(turn+1)%3, other=(turn+2)%3
+  if(unseen.length!==sizes[next]+sizes[other]) return preferred
+  const master=level==='大师'
+  const candidates=[preferred]
+  if(last && preferred) candidates.push(null)
+  choices.sort((a,b)=>a.cost-b.cost)
+  const seen=new Set()
+  for(const {move} of choices){
+    const key=move.type+move.cards.length
+    if(!seen.has(key)){
+      seen.add(key)
+      if(move!==preferred) candidates.push(move)
+      if(candidates.length>=5) break
+    }
+  }
+  for(const {move} of choices){
+    if(candidates.length>=(master?7:5)) break
+    if(!candidates.includes(move)) candidates.push(move)
+  }
+  if(candidates.length<2) return preferred
+  let seed=17
+  for(const id of hand) seed=Math.imul(seed,31)+id
+  function random(n){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return Math.floor(seed*n/4294967296)
+  }
+  const pool=unseen.filter(id=>!known.includes(id))
+  const split=sizes[next]-(next===land?known.length:0)
+  const models=[]
+  models[turn]=simulationHand(hand,wild)
+  const scores=candidates.map(()=>0)
+  const samples=master?20:8
+  let best=preferred,total=0
+  for(let s=0;s<samples;s++){
+    yield best
+    for(let i=pool.length-1;i>0;i--){
+      const j=random(i+1)
+      ;[pool[i],pool[j]]=[pool[j],pool[i]]
+    }
+    const a=pool.slice(0,split), b=pool.slice(split)
+    if(known.length) (next===land?a:b).push(...known)
+    models[next]=simulationHand(a,wild)
+    models[other]=simulationHand(b,wild)
+    const weight=master ? passWeight(t,next,a)*passWeight(t,other,b) : 1
+    total+=weight
+    for(let i=0;i<candidates.length;i++){
+      if(simulate(t,models,candidates[i])) scores[i]+=weight
+    }
+    // Require a margin over the tactical plan to account for sampling noise.
+    const high=Math.max(...scores)
+    best=high>scores[0]+Math.max(1,total*.08)?candidates[scores.indexOf(high)]:preferred
+  }
+  return best
+}
+
+function tacticalMove(t,moves,level,choices){
   const {hand,sizes,wild,turn,land,last,owner}=t
   const next=(turn+1)%3
   const ally=turn===land ? -1 : 3-turn-land
@@ -1138,12 +1322,12 @@ function tacticalMove(t,moves,level){
   const partnerLead=last && owner===ally
   const danger=enemies.some(i=>sizes[i]<=2)
   const wildMaster=wild>=0 && level==='大师'
-  const simple=level==='简单', master=level==='大师'
+  const master=level==='大师'
   const counts=Array(15).fill(0)
   hand.forEach(id=>counts[rank(id)]++)
   const rocket=counts[13] && counts[14]
-  const planner=simple?null:handPlanner(hand,last?patterns(hand,wild):moves,master?45000:9000)
-  const baseline=last && planner ? planner([]) : 0
+  const planner=handPlanner(hand,last?patterns(hand,wild):moves,master?45000:9000)
+  const baseline=last ? planner([]) : 0
   // Upper bounds on the single, pair and triple ranks still out there.
   const highest=[-1,14,12,12]
   if(master){
@@ -1164,7 +1348,7 @@ function tacticalMove(t,moves,level){
   for(const move of moves){
     const {cards,high}=move
     const n=cards.length, bomb=power(move)
-    const turns=planner?.(cards) ?? 0
+    const turns=planner(cards)
     const close=turns===1
     const control=bomb || (n<=3 && high>=highest[n])
     const exposed=n<=3 && !control && enemies.some(i=>sizes[i]===n)
@@ -1201,10 +1385,10 @@ function tacticalMove(t,moves,level){
       if(breakBomb) cost+=65
       if(bomb) cost+=50+bomb*12
       if(last && !urgent){
-        if((bomb || breakBomb) && (!planner || turns>2 || (high<11 && last.high<8 && !danger))) continue
-        if(planner && turns>baseline && !danger && (baseline===1 || next===ally)) continue
+        if((bomb || breakBomb) && (turns>2 || (high<11 && last.high<8 && !danger))) continue
+        if(turns>baseline && !danger && (baseline===1 || next===ally)) continue
       }
-      if(!simple && !bomb){
+      if(!bomb){
         if(!last && n>=5) cost-=10
         if(last && n<=2 && next===land && high<8) cost+=(8-high)*2
         if(last && n<=2 && turns<=3 && high>=11) cost-=10
@@ -1224,6 +1408,7 @@ function tacticalMove(t,moves,level){
     if(block && !bomb && control) cost-=150
     if(block && bomb) cost-=45
     if(!block && danger && bomb) cost-=40
+    choices.push({move,cost})
     if(cost<bestScore){
       bestScore=cost
       best=move
@@ -1231,7 +1416,7 @@ function tacticalMove(t,moves,level){
   }
   return best
 }
-function decideMove(g,moves,level){
+function* planMoves(g,moves,level){
   if(!moves.length) return null
   const winning=moves.find(m=>m.cards.length===g.hands[g.turn].length)
   if(winning) return winning
@@ -1247,8 +1432,21 @@ function decideMove(g,moves,level){
     }
     moves=[...strongest.values()]
   }
-  const best=tacticalMove(table,moves,level)
-  return level==='大师'?endgame(table,moves,best):best
+  const choices=[]
+  const best=tacticalMove(table,moves,level,choices)
+  if(level==='简单') return best
+  if(level==='大师' && table.hand.length+table.unseen.length<=11 && table.hand.length<=7){
+    const result=endgame(table,moves,best)
+    if(result!==undefined) return result
+  }
+  return yield* lookAhead(table,choices,best,level)
+}
+function decideMove(g,moves,level){
+  const plan=planMoves(g,moves,level)
+  let step
+  do step=plan.next()
+  while(!step.done)
+  return step.value
 }
 function robot(){
   const g=game
@@ -1521,7 +1719,7 @@ $('rules').onclick=()=>popup('玩法与积分',`
 <p><strong>出牌</strong>　地主先出，依次为你、阿橘、小柴，任一农民先出完则两人同赢。点选或滑选手牌，提示可循环切换。连续两家不出，重新领出。</p>
 <p><strong>癞子模式</strong>　每局随机选一个普通点数做癞子，金色牌可代替 3 到 2，不能代替大小王。全是癞子时按原点数出。顺子、连对、飞机的主体最高到 A。</p>
 <p>选牌后看金色牌上的替代点数。出现 ↻ 时点牌型可切换出法。炸弹从大到小为王炸、纯癞炸（四张癞子）、硬炸（无癞子）、软炸（癞子补成）。同类比点数，每次翻倍。</p>
-<p><strong>机器人</strong>　简单会保留组合并配合队友，困难会规划剩余手牌、控牌和防守。大师还会根据已出牌和公开底牌推演残局。机器人只能看到自己的手牌和公开信息。</p>
+<p><strong>机器人</strong>　简单会规划手牌、配合队友。困难会试打多种出牌顺序，大师还会参考各家的过牌记录推测余牌，并在残局搜索取胜路线。机器人只能看到自己的手牌和公开信息。</p>
 <p><strong>托管</strong>　按困难档策略代你叫分和出牌。可随时取消，每局结算时自动关闭。</p>
 <p><strong>倒计时</strong>　每人每次有 30 秒选牌。跟牌超时自动不出，领出超时自动打出最小的单张。查看规则或确认重开时暂停计时。</p>
 <p><strong>牌型</strong>　单、对、三张、三带一或一对、顺子（至少五张）、连对（至少三对）、飞机（可带等量单张或对子）、四带二单或两对。单张翅膀可成对。连牌不含 2 和王。</p>
@@ -1558,6 +1756,7 @@ function selectPortrait(id){
 }
 function showWelcome(){
   clearTimeout(timer)
+  search=null
   clearChat()
   silence()
   game=null
