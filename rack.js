@@ -35,7 +35,7 @@ const Rack=(()=>{
       const n=cards.length
       if(gd){
         if(key==='配') add('配',cards,'wild',0)
-        else if(n>=4) add(n+'炸',cards,'bomb',1)
+        else if(n>=4) add(n+(S.sameRankOnly?'张':'炸'),cards,'bomb',1)
         else add(['','单张','对子','三张'][n],cards,['','single','pair','triple'][n],5-n)
       }else{
         const group=S.group(g,cards[0])

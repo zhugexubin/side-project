@@ -910,7 +910,7 @@ function movePhrase(move){
   if(['单张','对子','三张'].includes(move.type)) return move.type+move.high
   return move.type
 }
-const turnDuration=30000
+const turnDuration=()=>game.phase==='play' && game.plays.every(n=>n===0)?60000:30000
 let game,timer,legal,selected,hint
 let deadline,actionAt,pausedTime=null,search,suggestion
 function tick(){
@@ -925,7 +925,7 @@ function tick(){
   const clock=$('clock')
   clock.textContent=seconds
   clock.setAttribute('aria-label',names[game.turn]+'出牌剩余 '+seconds+' 秒')
-  clock.style.setProperty('--progress',remaining/turnDuration*100+'%')
+  clock.style.setProperty('--progress',remaining/turnDuration()*100+'%')
   clock.classList.toggle('urgent',seconds<=5)
   const nextSecond=remaining-(seconds-1)*1000
   const thinkingTime=actionAt-performance.now()
@@ -943,7 +943,7 @@ function tick(){
   }
   timer=setTimeout(tick,Math.ceil(Math.min(nextSecond,actionAt-performance.now(),search?12:Infinity)))
 }
-function scheduleTurn(remaining=turnDuration){
+function scheduleTurn(remaining=turnDuration()){
   const automatic=game.turn!==0 || game.auto
   const delay=record.sound?game.wait:950
   actionAt=automatic?performance.now()+delay:Infinity
@@ -1525,7 +1525,7 @@ $('auto').onclick=()=>{
   refreshAuto()
   if(g.turn!==0) return
   clearTimeout(timer)
-  const remaining=g.phase==='play'?Math.max(0,deadline-performance.now()):turnDuration
+  const remaining=g.phase==='play'?Math.max(0,deadline-performance.now()):turnDuration()
   drag=null
   selected.clear()
   hint=0
@@ -1553,7 +1553,7 @@ function advance(message){
   }
   render(message || promptText())
   if(guest() || remoteTurn() || (room && !g.turn)){
-    deadline=performance.now()+turnDuration
+    deadline=performance.now()+turnDuration()
     roomClock()
   }else scheduleTurn()
 }
@@ -1742,7 +1742,7 @@ $('modal').onclose=()=>{
   if(!room && game && !$('modal').open && (pausedTime!==null || (game.phase==='bid' && (game.turn || game.auto)))){
     const remaining=pausedTime
     pausedTime=null
-    scheduleTurn(remaining ?? turnDuration)
+    scheduleTurn(remaining ?? turnDuration())
   }
 }
 let installRequest
@@ -1788,7 +1788,7 @@ $('rules').onclick=()=>popup('玩法与积分',`
 <p>选牌后看金色牌上的替代点数。出现 ↻ 时点牌型可切换出法。炸弹从大到小为王炸、纯癞炸（四张癞子）、硬炸（无癞子）、软炸（癞子补成）。同类比点数，每次翻倍。</p>
 <p><strong>机器人</strong>　简单会规划手牌、配合队友。困难会试打多种出牌顺序，大师还会参考各家的过牌记录推测余牌，并在残局搜索取胜路线。机器人只能看到自己的手牌和公开信息。</p>
 <p><strong>托管</strong>　按困难档策略代你叫分和出牌。可随时取消，每局结算时自动关闭。</p>
-<p><strong>倒计时</strong>　每人每次有 30 秒选牌。跟牌超时自动不出，领出超时自动打出最小的单张。单机查看规则时暂停计时。好友房叫分也限时 30 秒，超时不叫，查看规则时继续计时。</p>
+<p><strong>倒计时</strong>　开局第一手 60 秒，之后每次 30 秒。跟牌超时自动不出，领出超时自动打出最小的单张。单机查看规则时暂停计时。好友房叫分也限时 30 秒，超时不叫，查看规则时继续计时。</p>
 <p><strong>牌型</strong>　单、对、三张、三带一或一对、顺子（至少五张）、连对（至少三对）、飞机（可带等量单张或对子）、四带二单或两对。单张翅膀可成对。连牌不含 2 和王。</p>
 <p>大王 ＞ 小王 ＞ 2 ＞ A … 3。同牌型同长度比主体大小，炸弹压普通牌，王炸最大。</p>
 <p><strong>积分</strong>　每位农民输赢叫分 × 倍数，地主输赢双倍。炸弹、王炸各翻倍。农民均未出牌时地主胜为春天，地主只出一次时农民胜为反春，各翻倍。</p>
@@ -2034,7 +2034,7 @@ function roomClock(){
   const left=Math.max(0,deadline-performance.now())
   $('clock').hidden=false
   $('clock').textContent=Math.ceil(left/1000)
-  $('clock').style.setProperty('--progress',left/300+'%')
+  $('clock').style.setProperty('--progress',left/turnDuration()*100+'%')
   $('clock').classList.toggle('urgent',left<5000)
   if(left<=0){
     if(!guest()) game.phase==='bid'?bid(0):play(game.last?null:legal.find(m=>m.type==='单张' && m.cards.includes(game.hands[game.turn].at(-1))))

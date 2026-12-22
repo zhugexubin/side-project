@@ -6,16 +6,68 @@ const turnMs=30000
 let deadline
 let room,game,state,me=0,revision=0,timer,clock,auto=false,picked=[],bots=[]
 const guest=()=>room && !room.host
-const relative=i=>(i-me+4)%4
-const nameOf=i=>['我','左家','对家','右家'][relative(i)]
+const seats=()=>S===Baohuang?5:4
+const relative=i=>(i-me+seats())%seats()
+const nameOf=i=>(S===Baohuang?['我','左家','左上','右上','右家']:['我','左家','对家','右家'])[relative(i)]
 const ended=g=>['done','won'].includes(g.phase)
+function callName(engine,g,m){
+  const n=m.cards.length
+  if(!n) return '不要'
+  const type=m.type || (!engine.shape(g,m.cards)?'跟牌':n===1?'单张':n===2?'对子':'拖拉机')
+  if(type==='挂王' || type==='四王炸') return type
+  if(m.power && type!=='同花顺') return '炸弹'
+  if(['单张','对子','三张'].includes(type)){
+    const r=m.point??(engine.face(m.cards[0])>=52?engine.face(m.cards[0])-39:engine.rank(m.cards[0]))
+    if(r===15) return '侍卫'
+    if(r>=13 && n>1) return (n===2?'对':'三个')+(r===13?'小王':'大王')
+    return type+(r>=13?r:(r+12)%13)
+  }
+  if(/^\d+张$/.test(type)) return '四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六'.split(' ')[n-4]+'张'
+  return type
+}
 // Reuse the original instrumental track. Decode once so offline playback
 // doesn't depend on browser support for cached media range requests.
 const sound=(()=>{
   let ctx,music,fx,track,loading
   const enabled={music:true,fx:true}
-  const labels={music:'背景音乐',fx:'游戏音效'}
+  const labels={music:'背景音乐',fx:'音效和中文报牌'}
+  let clips,voiceEnd=0,session=0,queue=Promise.resolve()
+  const sources=new Set(),decoded=new Map()
+  function hush(){
+    session++
+    for(const src of sources) src.stop()
+    sources.clear()
+    voiceEnd=0
+  }
+  function call(g){
+    const m=g.trick.at(-1)
+    if(!ctx || !enabled.fx || document.hidden || !m || (S===Shengji && ended(g))) return
+    const phrase=callName(S,g,m)
+    const current=session
+    queue=queue.then(async()=>{
+      if(current!==session) return
+      clips??=fetch('./calls.json').then(r=>r.json()).catch(e=>{clips=null;throw e})
+      const data=(await clips)[phrase]
+      if(!data) return
+      if(!decoded.has(phrase)){
+        const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
+        decoded.set(phrase,await ctx.decodeAudioData(bytes.buffer))
+      }
+      if(current!==session || !state || !enabled.fx || document.hidden) return
+      const src=ctx.createBufferSource()
+      src.buffer=decoded.get(phrase)
+      const rate=[1.12,1.23,1.05,1.17,1.1][m.seat]
+      src.playbackRate.value=rate
+      src.connect(fx)
+      const start=Math.max(ctx.currentTime,voiceEnd)
+      voiceEnd=start+src.buffer.duration/rate
+      sources.add(src)
+      src.onended=()=>sources.delete(src)
+      src.start(start)
+    }).catch(()=>{})
+  }
   function mix(){
+    if(!state || document.hidden || !enabled.fx) hush()
     if(!ctx) return
     const playing=state && !document.hidden
     music.gain.setTargetAtTime(playing && enabled.music ? .24 : 0,ctx.currentTime,.06)
@@ -59,6 +111,8 @@ const sound=(()=>{
     tone.stop(at+length)
   }
   function event(g){
+    if(g.trick.length) call(g)
+    else if(g.number===1) hush()
     if(g.phase==='trump' || (g.order && g.number===1 && !g.trick.length)){
       mix()
       for(let i=0;i<7;i++) note(650+i*50,i*.055,.085,.06,105)
@@ -66,7 +120,8 @@ const sound=(()=>{
       note(523,0,.3)
       note(784,.09,.35)
     }else if(ended(g)){
-      const tune=g.next%2===me%2?[523,659,784,1047]:[494,440,330]
+      const win=S===Baohuang?g.result===(S.royal(g,me)?1:-1):g.next%2===me%2
+      const tune=win?[523,659,784,1047]:[494,440,330]
       tune.forEach((hz,i)=>note(hz,i*.15,.56,.09))
     }else if(g.trick.length){
       const n=Math.min(4,g.trick.at(-1).cards.length)
@@ -134,25 +189,36 @@ function exit(message){
   if(message) dialog('好友房',message,[button('返回大厅',()=>modal.close())])
 }
 $('back').onclick=()=>dialog('离开本局？',room?.host?'房主离开将解散房间。':'本局进度不会保存。',[button('继续',()=>modal.close()),button('离开',()=>exit(),true)])
-function gameName(){return S===Guandan?'掼蛋':'升级'}
+function gameName(){return S===Baohuang?'保皇':S===Guandan?'掼蛋':'升级'}
 function selectGame(engine){
   S=engine
-  $('table').classList.toggle('gd',S===Guandan)
-  $('rules').querySelector('span').textContent=gameName()
+  $('table').classList.toggle('gd',S!==Shengji)
+  $('table').classList.toggle('bh',S===Baohuang)
+  $('rules').querySelector('span').textContent=state?gameName():''
+}
+function bhRules(){
+  dialog('保皇 · 五人暗保','四副牌去掉一张 3，每人 43 张。持「皇」大王者为皇帝并先出，持「卫」小王者为暗卫，打出后公开身份。皇帝与侍卫对抗三名平民。',[
+    paragraph('侍卫牌 ＞ 大王（含皇牌）＞ 小王 ＞ 2 ＞ A 至 3。每次出同点牌，可挂大小王或侍卫。所有 3 必须单独留到最后一手一起出。'),
+    paragraph('跟牌张数相同，双方从大到小逐张比较，每张都要更大。可点「不要」。无人再压时重新领出，若领出者已出完，顺延给下一位。'),
+    paragraph('皇帝和侍卫的名次之和小于 6 为保皇方胜，等于 6 平局，大于 6 平民胜。首手 60 秒，之后每手 30 秒。点 ⇄ 切换理牌，也可滑动连选。'),
+    button('知道了',()=>modal.close(),true)])
+}
+function bhRole(g,i){
+  return i===g.emperor?'皇帝':i===g.guard?'侍卫':i===me || g.revealed || ended(g)?'平民':'暗'
 }
 function gdRules(){
   dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。默认同点数叠放，可滑动连选，点 ⇄ 切换理牌方式。横滑查看牌型，重复点同一牌型可轮换选牌，点 ↻ 切换出法。',[
     paragraph('可出单张、对子、三张、三带二、五张顺子、三连对、钢板（连续两组三张）。连牌按原点数，A 可接 2 或 K。同型比大小，首家出完无人压时由对家接风。'),
     paragraph('四王炸最大，其次为六张及以上炸弹、同花顺、五炸、四炸。炸弹先比张数，再比点数。'),
     paragraph('头游和对家包揽前二为双下，升 3 级。对家第三升 2 级，末游升 1 级。打 A 时本队拿头游且对家不垫底即通关。'),
-    paragraph('下局自动进贡最大非配牌、还最小牌。双下时两家进贡，较大牌给头游，最大进贡方先出。进贡方共持两张大王则抗贡，头游先出。每回合 30 秒，超时自动代打。'),
+    paragraph('下局自动进贡最大非配牌、还最小牌。双下时两家进贡，较大牌给头游，最大进贡方先出。进贡方共持两张大王则抗贡，头游先出。开局首手 60 秒，后续每手 30 秒，超时自动代打。'),
     button('知道了',()=>modal.close(),true)])
 }
 const places=['头游','二游','三游','末游']
-function place(g,index){return g.up===3 && index>=2?'双下':places[index]}
+function place(g,index){return S===Baohuang?'第'+(index+1)+'名':g.up===3 && index>=2?'双下':places[index]}
 function describe(move){
   if(!move.cards.length) return '不要'
-  return move.type+(move.type==='四王炸'?'':' · '+Guandan.ranks[move.point])
+  return move.type+(move.type==='四王炸'?'':' · '+S.ranks[move.point])
 }
 function gdHistory(){
   const {trick,winner}=state.previous
@@ -164,7 +230,7 @@ function gdHistory(){
   })
   dialog('上一轮',nameOf(winner)+' 拿到牌权', [...rows,button('返回',()=>modal.close(),true)])
 }
-const sortModes=new Map([[Guandan,0],[Shengji,0]])
+const sortModes=new Map([[Baohuang,0],[Guandan,0],[Shengji,0]])
 let resizeHand
 window.addEventListener('resize',()=>resizeHand?.())
 function paintSelection(){
@@ -175,7 +241,8 @@ function paintSelection(){
   }
 }
 function renderRack(g,select,refresh){
-  const gd=S===Guandan, hand=$('hand'), tools=$('tools')
+  const gd=S!==Shengji, hand=$('hand'), tools=$('tools')
+  if(!g.hand.length){$('rack').hidden=true;return}
   const local={...g,hands:{[me]:g.hand}}
   const follow=!gd && select && g.trick[0]?.cards
   const suit=follow && S.group(g,follow[0])
@@ -231,7 +298,7 @@ function renderRack(g,select,refresh){
     const compact=wide && innerHeight<=460
     const width=hand.clientWidth
     const columns=Rack.columns(S,g,gd,compact?4:5)
-    const maxCols=Math.max(1,Math.floor(width/(wide?(gd?32:26):gd?42:32)))
+    const maxCols=Math.max(1,Math.floor(width/(S===Baohuang?(wide?26:35):wide?(gd?32:26):gd?42:32)))
     const lines=Math.min(columns.length>0?3:1,Math.ceil(columns.length/maxCols))
     const perLine=Math.ceil(columns.length/Math.max(1,lines))
     hand.replaceChildren()
@@ -327,11 +394,11 @@ function renderRack(g,select,refresh){
   const choices=new Map()
   for(const m of patterns){
     if(select && (gd?!S.beats(m,g.last):g.phase==='play' && S.error(local,m.cards))) continue
-    const name=m.power && m.power!==5.5?'炸弹':m.type
+    const name=S===Baohuang && /^\d+张$/.test(m.type)?'多张':m.power && m.power!==5.5?'炸弹':m.type
     if(!choices.has(name)) choices.set(name,[])
     choices.get(name).push(m)
   }
-  for(const name of ['拖拉机','炸弹','同花顺','顺子','三连对','钢板','三带二','三张','对子']){
+  for(const name of ['挂王','多张','拖拉机','炸弹','同花顺','顺子','三连对','钢板','三带二','三张','对子']){
     const list=choices.get(name)
     if(!list) continue
     if(gd){
@@ -361,11 +428,12 @@ function renderRack(g,select,refresh){
 function gdTable(g,active){
   const controls=$('controls'),notice=$('notice')
   if(ended(g)){
-    notice.textContent=(g.next%2===me%2?'我方':'对方')+(g.phase==='won'?'通关':g.up===3?'双下 · 升 3 级':'获胜 · 升 '+g.up+' 级')
+    if(S===Baohuang) notice.textContent=(g.result===0?'平局':g.result>0?'保皇方胜':'平民胜')+' · 皇卫名次和 '+g.sum
+    else notice.textContent=(g.next%2===me%2?'我方':'对方')+(g.phase==='won'?'通关':g.up===3?'双下 · 升 3 级':'获胜 · 升 '+g.up+' 级')
     $('hand').replaceChildren()
     controls.append(button('剩牌',()=>{
       const rows=g.order.map((seat,index)=>{
-        const row=paragraph(place(g,index)+' · '+nameOf(seat)+(g.remaining[seat].length?'':' · 已出完'))
+        const row=paragraph(place(g,index)+' · '+nameOf(seat)+(S===Baohuang?' · '+bhRole(g,seat):'')+(g.remaining[seat].length?'':' · 已出完'))
         row.className='play'
         row.append(...g.remaining[seat].map(card))
         return row
@@ -374,7 +442,7 @@ function gdTable(g,active){
     }))
     return
   }
-  const prompt=g.phase==='pause'?nameOf(g.turn)+(g.last.seat===g.turn?' 领出':' 接风'):
+  const prompt=g.phase==='pause'?nameOf(g.turn)+(g.last.seat===g.turn || S===Baohuang?' 领出':' 接风'):
     (active?'请出牌':nameOf(g.turn)+' 正在出牌')+(g.last?' · '+nameOf(g.last.seat)+' '+describe(g.last):' · 自由领出')
   notice.textContent=prompt
   let variants=[],index=0,hint=0
@@ -405,24 +473,24 @@ function gdTable(g,active){
 }
 
 $('rules').onclick=()=>{
-  if(state) return S===Guandan?gdRules():sjRules()
+  if(state) return S===Baohuang?bhRules():S===Guandan?gdRules():sjRules()
   dialog('玩法规则','选择游戏查看规则。',[
     button('斗地主',()=>dialog('斗地主','三人对战，叫分最高者成为地主并获得三张底牌。地主先出，另外两人合作。任意一人出完牌，所在一方获胜。',[
       paragraph('跟牌需同牌型且更大。炸弹可压普通牌，双王最大。连续两家不要后，可自由领出。'),button('知道了',()=>modal.close(),true)])),
-    button('升级',sjRules),button('掼蛋',gdRules),button('返回',()=>modal.close())])
+    button('升级',sjRules),button('掼蛋',gdRules),button('保皇',bhRules),button('返回',()=>modal.close())])
 }
 const sjRules=()=>dialog('升级 · 双副拖拉机',
  '四人对家组队，从 2 打到 A。♟ 代表机器人。庄家选主，拿底后扣 8 张。金色为主牌，大王 ＞ 小王 ＞ 主级牌 ＞ 副级牌 ＞ 主花色普通牌。同大小先出者胜。',
  [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。默认同花同点叠放，可滑动连选，点 ⇄ 切换理牌方式。点牌型可轮换选牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
  paragraph('5 计 5 分，10 和 K 各计 10 分。闲家赢末墩，底分按单张、对子、拖拉机分别乘 2、4、8。闲家得 0、1–39、40–79 分，庄家队分别升 3、2、1 级，对家接庄。满 80 分换下家坐庄，每多 40 分闲家升一级。升过 A 获胜。'),
- paragraph('选主、扣底和每次出牌各限 30 秒。超时仅代打本回合，查看规则时继续计时。单机托管会在下一局自动关闭。'),button('知道了',()=>modal.close(),true)])
+ paragraph('第一墩首手 60 秒，选主、扣底及之后每手各 30 秒。超时仅代打本回合，查看规则时继续计时。单机托管会在下一局自动关闭。'),button('知道了',()=>modal.close(),true)])
 function paragraph(text){
   const p=document.createElement('p')
   p.textContent=text
   return p
 }
 $('previous').onclick=()=>{
-  if(S===Guandan) return gdHistory()
+  if(S!==Shengji) return gdHistory()
   const {trick,winner,gain}=state.previous
   const rows=trick.map(({seat,cards})=>{
     const row=paragraph(nameOf(seat)+(winner===seat?' ★ ':'　'))
@@ -440,7 +508,8 @@ function card(id){
     el.classList.add('wild')
     el.title='红心配牌'
   }
-  for(const label of f>=52?[f===52?'小':'大','王']:[S.ranks[S.rank(id)],S.suits[S.suit(id)]]){
+  const special=S===Baohuang && (id===52 || id===53)
+  for(const label of special?(id===52?['侍','卫']:['皇','牌']):f>=52?[f===52?'小':'大','王']:[S.ranks[S.rank(id)],S.suits[S.suit(id)]]){
     const span=document.createElement('span')
     span.textContent=label
     el.append(span)
@@ -476,7 +545,7 @@ function portrait(position){
     ['#ffebd4','#ee813e','<path fill="#ee813e" d="M10 32L7 6L27 18H37L57 6L54 32Z"/>','<path fill="white" d="M9 30Q25 30 32 42Q39 30 55 30Q55 56 32 56Q9 56 9 30"/>'],
     ['#d9f5f9','#fff','<g fill="#25353c"><circle cx="15" cy="16" r="11"/><circle cx="49" cy="16" r="11"/></g>','<g fill="#28353b"><ellipse cx="21" cy="32" rx="8" ry="9"/><ellipse cx="43" cy="32" rx="8" ry="9"/></g>'],
     ['#ffe0e3','#ffeccd','<g fill="#ad6749"><ellipse cx="12" cy="29" rx="10" ry="17"/><ellipse cx="52" cy="29" rx="10" ry="17"/></g>','<ellipse cx="21" cy="31" rx="10" ry="12" fill="#d79466"/>']
-  ][position]
+  ][position===4?3:position]
   el.innerHTML=`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${bg}"/>${ears}<ellipse cx="32" cy="35" rx="23" ry="22" fill="${fur}"/>${mask}
     <g fill="#29212a"><circle cx="22" cy="32" r="4"/><circle cx="42" cy="32" r="4"/>${position?'<ellipse cx="32" cy="39" rx="4" ry="3"/><path d="M27 43Q32 48 37 43" fill="none" stroke="#352c29" stroke-width="2"/>':''}</g>
     <g fill="white"><circle cx="21" cy="31" r="1.6"/><circle cx="41" cy="31" r="1.6"/></g><g fill="#ff8686" opacity=".65"><ellipse cx="16" cy="40" rx="4" ry="2.5"/><ellipse cx="48" cy="40" rx="4" ry="2.5"/></g></svg>`
@@ -488,21 +557,30 @@ function display(){
   picked=[]
   resizeHand=null
   $('tools').replaceChildren()
-  $('rack').hidden=S===Guandan && ended(g)
+  $('rack').hidden=S!==Shengji && ended(g)
   $('hall').hidden=true
   $('table').hidden=$('back').hidden=false
-  const gd=S===Guandan
+  const gd=S!==Shengji
+  $('rules').querySelector('span').textContent=gameName()
   $('brand').textContent=room?gameName()+' · '+room.code:'♠ '+gameName()
   const mine=me%2
   const level=team=>S.ranks[g.levels[team]]||'通关'
-  const summary=[['ours','我方 '+level(mine)],['deal',gd?'打 '+S.ranks[g.level]+' · ♥'+S.ranks[g.level]+' 配':'主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' · 闲 '+g.score+' 分'],['theirs','对方 '+level(1-mine)]]
+  const summary=S===Baohuang?[
+    ['deal','我是'+bhRole(g,me)],
+    ['role',nameOf(g.emperor)+'坐庄'],
+    ['role',g.revealed||ended(g)?nameOf(g.guard)+'亮保':'暗保']
+  ]:[
+    ['ours','我方 '+level(mine)],
+    ['deal',gd?'打 '+S.ranks[g.level]+' · ♥'+S.ranks[g.level]+' 配':'主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' · 闲 '+g.score+' 分'],
+    ['theirs','对方 '+level(1-mine)]
+  ]
   $('bar').replaceChildren(...summary.map(([cls,text])=>{
     const chip=document.createElement('span')
     chip.className=cls
     chip.textContent=text
     return chip
   }))
-  if(gd && (g.tribute.length || g.resisted)){
+  if(S===Guandan && (g.tribute.length || g.resisted)){
     $('bar').append(button(g.resisted?'抗贡':'贡牌',()=>{
       const rows=g.tribute.map(t=>{
         const row=paragraph(nameOf(t.i)+' 进贡 ')
@@ -523,12 +601,19 @@ function display(){
     const label=document.createElement('b')
     label.textContent=nameOf(i)+(i===g.dealer?' · 庄':'')+(bots.includes(i)?' ♟':'')+'  '+n+'张'
     if(gd && g.order.includes(i)) label.textContent=nameOf(i)+' · '+place(g,g.order.indexOf(i))
+    if(S===Baohuang){
+      const role=bhRole(g,i)
+      const title=i===me?'我':role==='暗'?nameOf(i):role
+      label.textContent=title+' '+(g.order.includes(i)?place(g,g.order.indexOf(i)):n+'张')
+    }
     if(i===g.turn && !ended(g) && g.phase!=='pause') countdown(label)
     const row=document.createElement('div')
     row.className='play'
     const play=g.trick.findLast(t=>t.seat===i)
     if(play && !play.cards.length) row.textContent='不要'
-    if(play) row.append(...play.cards.map(card))
+    if(play && S===Baohuang && play.cards.length>3){
+      row.textContent=play.cards.length+'张 '+S.ranks[play.point]+(play.type==='挂王'?' 挂王':'')
+    }else if(play) row.append(...play.cards.map(card))
     seat.append(portrait(relative(i)),label,row)
     field.append(seat)
   })
@@ -576,6 +661,9 @@ function shengjiTable(g,active,controls,notice){
   }
 
 }
+function turnTime(g){
+  return g.phase==='play' && g.number===1 && !g.trick.length?60000:turnMs
+}
 function start(previous){
   modal.close()
   sound.unlock()
@@ -584,6 +672,7 @@ function start(previous){
   update()
 }
 $('solo').onclick=()=>{selectGame(Shengji);start()}
+$('bhSolo').onclick=()=>{selectGame(Baohuang);start()}
 $('gdSolo').onclick=()=>{selectGame(Guandan);start()}
 function send(action){
   if(guest()){
@@ -605,8 +694,8 @@ function schedule(){
 function update(){
   if(ended(game)) auto=false
   revision++
-  deadline=performance.now()+turnMs
-  bots=[1,2,3].filter(i=>!room?.slots[i])
+  deadline=performance.now()+turnTime(game)
+  bots=game.hands.map((_,i)=>i).slice(1).filter(i=>!room?.slots[i])
   state=S.view(game,0)
   room?.slots.forEach((c,i)=>{
     if(c?.open) c.send({state:S.view(game,i),seat:i,bots,revision})
@@ -617,6 +706,7 @@ function update(){
 }
 modal.oncancel=e=>{if(room&&!state){e.preventDefault();exit()}}
 $('online').onclick=()=>openRoom(Shengji)
+$('bhOnline').onclick=()=>openRoom(Baohuang)
 $('gdOnline').onclick=()=>openRoom(Guandan)
 function openRoom(engine){
   selectGame(engine)
@@ -625,24 +715,24 @@ function openRoom(engine){
   input.placeholder='8 位'+gameName()+'房间号'
   input.inputMode='numeric'
   input.maxLength=8
-  dialog(gameName()+' · 好友房','2–4 人开局，首位好友坐对家。空位由机器人补齐。房主请保持页面在前台。',[button('创建房间',()=>connect(true),true),paragraph('已有房间号'),input,button('加入',()=>{
+  dialog(gameName()+' · 好友房',(S===Baohuang?'2–5 人开局，随机分配身份。':'2–4 人开局，首位好友坐对家。')+'空位由机器人补齐。房主请保持页面在前台。',[button('创建房间',()=>connect(true),true),paragraph('已有房间号'),input,button('加入',()=>{
     if(/^\d{8}$/.test(input.value)) connect(false,input.value)
     else {input.value='';input.focus()}
   }),paragraph('仅与信任的朋友分享房号。通过 PeerJS 公共服务建立连接，对方可能看到你的网络地址。'),button('返回',()=>modal.close())])
 }
 function waiting(){
   const count=room.slots.filter(Boolean).length
-  const begin=button(count===3?'四人开局':'补齐机器人开局',()=>start(),true)
+  const begin=button(count===seats()-1?(count===4?'五人开局':'四人开局'):'补齐机器人开局',()=>start(),true)
   begin.disabled=!count
-  dialog('房号 '+room.code,'已到 '+(count+1)+' / 4 人 · 将房号告诉朋友',[begin,button('解散房间',()=>exit())])
+  dialog('房号 '+room.code,'已到 '+(count+1)+' / '+seats()+' 人 · 将房号告诉朋友',[begin,button('解散房间',()=>exit())])
 }
 function connect(host,code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)){
   sound.unlock()
-  const id=(S===Guandan?'xt-gd-v1-':'xt-sj-v1-')+code
+  const id=(S===Baohuang?'xt-bh-v1-':S===Guandan?'xt-gd-v1-':'xt-sj-v1-')+code
   let peer
   try{peer=new Peer(host?id:undefined)}
   catch{return exit('请联网并使用支持 WebRTC 的浏览器。')}
-  const r=room={host,code,peer,slots:[null,null,null,null]}
+  const r=room={host,code,peer,slots:Array(seats()).fill(null)}
   const fail=()=>{if(r===room) exit('连接中断或房间不可用，请检查网络与房号。')}
   dialog('正在连接','请稍候…',[button('取消',()=>exit())])
   r.timeout=setTimeout(fail,18000)
@@ -663,13 +753,13 @@ function connect(host,code=String(10000000+crypto.getRandomValues(new Uint32Arra
       state=msg.state
       bots=msg.bots
       revision=msg.revision
-      deadline=performance.now()+turnMs
+      deadline=performance.now()+turnTime(state)
       sound.event(state)
       display()
     })
   })
   peer.on('connection',c=>c.on('open',()=>{
-    const seat=[2,1,3].find(i=>!r.slots[i])
+    const seat=(S===Baohuang?[1,2,3,4]:[2,1,3]).find(i=>!r.slots[i])
     if(!host || room!==r || game || !seat){c.close();return}
     r.slots[seat]=c
     c.send({wait:true})

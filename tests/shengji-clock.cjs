@@ -2,7 +2,7 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const source=fs.readFileSync(require.resolve('../games.js'),'utf8')
-const setup=source.slice(source.indexOf('function start(previous)'),source.indexOf('modal.oncancel'))
+const setup=source.slice(source.indexOf('function turnTime(g)'),source.indexOf('modal.oncancel'))
 const createTable=new Function('S','performance','setTimeout',`
   const turnMs=30000, modal={close(){}}, sound={unlock(){},event(){}}
   const $=()=>({}), display=()=>{}, clearTimeout=()=>{}, guest=()=>false
@@ -17,8 +17,8 @@ test('a solo timeout acts once and toggling auto does not reset the deadline',()
   table.start()
   for(const phase of ['trump','bury','play']){
     assert.equal(table.game.phase,phase)
-    assert.equal(pending.ms,30000)
-    now+=25000
+    assert.equal(pending.ms,phase==='play'?60000:30000)
+    now+=pending.ms-5000
     table.auto=true
     table.schedule()
     assert.equal(pending.ms,720)

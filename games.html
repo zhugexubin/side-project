@@ -362,8 +362,89 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
 @media(orientation:landscape) and (max-height:600px){
  #table{height:calc(100dvh - 44px)}
 }
+.tile:nth-child(4){background:radial-gradient(circle at 50% 22%,#c9974b,transparent 65%),#674621}
+@media(min-width:761px),(orientation:landscape){
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;margin:auto}
+ .tile{grid-template-columns:37% 63%;align-content:center;padding:18px 8px;min-height:clamp(145px,29dvh,260px)}
+ .tile .fan{grid-row:1/4;align-self:center;transform:scale(.7);margin:-20px 0}
+ .tile .launch{grid-column:2;flex-direction:row}
+ .tile p{margin:5px 0 12px}
+ .tile h2{font-size:26px}
+ .tile .launch>*{padding:8px 12px;font-size:14px}
+}
+@media(max-width:900px) and (orientation:landscape){
+ .tile .fan{transform:scale(.44);margin:-45px 0}
+ .tile{padding:8px 3px;min-height:118px}
+ .tile .launch>*{font-size:12px;padding:6px 7px}
+ .tile h2{font-size:21px}
+ .tile p{font-size:12px}
+}
+@media(max-width:680px) and (orientation:landscape){
+ .tile{display:flex;flex-direction:column;align-items:center;min-height:103px}
+ .tile p{margin:2px 0 6px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .tile{min-height:122px;padding-block:10px}
+ .tile .fan{margin:-26px 0}
+ #hall{gap:11px}
+}
+#table.bh #bar span:before{display:none}
+#table.bh #field:before{display:none}
+#table.bh .seat{flex-direction:row;transform:none;gap:4px;top:auto;left:auto;right:auto;bottom:auto}
+#table.bh .portrait{width:clamp(31px,6vh,53px);border-color:#ffe1a6}
+#table.bh .s4 .portrait{filter:hue-rotate(305deg)}
+#table.bh .s2{top:1%;left:18%}
+#table.bh .s3{top:1%;right:18%}
+#table.bh .s1{left:1%;top:40%}
+#table.bh .s4{right:1%;top:40%}
+#table.bh .s0{bottom:1%;left:50%;transform:translateX(-50%)}
+#table.bh .seat .play{top:104%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);max-width:32vw;white-space:nowrap;color:#fff7ce}
+#table.bh .s0 .play{bottom:104%;top:auto}
+#table.bh .s1 .play{left:0;transform:none}
+#table.bh .s4 .play{right:0;left:auto;transform:none}
+@media(orientation:portrait){
+ #table.bh .s2{left:2%}
+ #table.bh .s3{right:2%}
+ #table.bh .s1,#table.bh .s4{top:39%}
+ #table.bh .seat b{font-size:11px;padding-inline:4px}
+ #table.bh .seat{gap:2px}
+ #table.bh .turnClock{font-size:11px}
+ #table.bh .portrait{width:clamp(23px,7vw,36px)}
+ #table.bh .seat .play .card{font-size:13px;width:21px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #table.bh .s2{left:23%}
+ #table.bh .s3{right:23%}
+ #table.bh .s1,#table.bh .s4{top:17%}
+ #table.bh .s0{left:2%;transform:none}
+ #table.bh .s0 .play{bottom:0;left:46vw}
+ #table.bh .s1 .play,#table.bh .s4 .play{left:50%;right:auto;transform:translateX(-50%)}
+ #table.bh .seat .play{font-size:12px}
+ #table.bh .portrait{width:clamp(24px,8vh,45px)}
+}
+@media(max-height:360px) and (orientation:landscape){
+ #table.bh .seat b{font-size:11px;padding-inline:3px}
+ #table.bh .s1,#table.bh .s4{top:4%}
+ #table.bh .portrait{width:21px}
+ #table.bh .seat{gap:2px}
+}
+@media(orientation:portrait) and (max-height:710px){
+ #hall{padding:7px 10px;gap:6px}
+ #hall h1{font-size:21px}
+ #hall .tiles{gap:6px}
+ #hall .tile{min-height:0;height:clamp(101px,18.6dvh,132px);padding-block:4px}
+ #hall .tile .fan{margin:-42px 0;transform:scale(.4)}
+ #hall .tile h2{font-size:20px}
+ #hall .tile p{margin:2px 0 6px;font-size:12px}
+ #hall .tile .launch>*{padding:5px 8px;font-size:13px}
+ #hall small{font-size:11px}
+}
+@media(max-width:360px) and (orientation:portrait){
+ #table.bh .seat b{font-size:10px;padding-inline:3px}
+ #table.bh .turnClock{padding-inline:3px}
+}
 </style>
-<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span>升级</span>规则</button></nav></header>
+<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span></span>规则</button></nav></header>
 <main id="hall">
 <h1>游戏大厅</h1>
 <div class="tiles">
@@ -382,11 +463,17 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
  <h2>掼蛋</h2><p>四人组队 · 红心配牌</p>
  <div class="launch"><button class="primary" id="gdSolo">单机游戏</button><button id="gdOnline">好友对战</button></div>
 </article>
+<article class="tile">
+ <div class="fan" aria-hidden="true"><i data-suit="♣">K</i><i class="red" data-suit="♥">K</i><i class="red" data-suit="♛">皇</i></div>
+ <h2>保皇</h2><p>五人对战 · 四副暗保</p>
+ <div class="launch"><button class="primary" id="bhSolo">单机游戏</button><button id="bhOnline">好友对战</button></div>
+</article>
 </div>
 <small>单机可离线游玩 · 好友房可用机器人补位</small>
 </main>
 <main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><section id="rack" aria-label="我的手牌"><div id="tools"></div><div id="hand"></div></section></main>
 <dialog id="modal"></dialog>
+<script src="baohuang.js"></script>
 <script src="guandan.js"></script>
 <script src="shengji.js"></script>
 <script defer src="peerjs.min.js"></script>
