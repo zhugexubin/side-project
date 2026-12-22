@@ -489,7 +489,7 @@ main.settled{display:flex;flex-direction:column;align-items:center;justify-conte
 </head>
 <body class="lobby">
 <header>
-<div class="row"><span class="logo">♠</span><h1>闲庭斗地主</h1><span class="version">单机 · 好友房</span></div>
+<div class="row"><span class="logo">♠</span><a href="games.html" style="color:var(--gold);text-decoration:none"><h1>‹ 大厅</h1></a><span class="version">闲庭斗地主</span></div>
 <nav>
 <button id="install" aria-label="添加到手机桌面"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>安装<span>到桌面</span></button>
 <button id="music" aria-label="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 17V6L21 3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18"/></svg><span>音乐</span></button>
@@ -1749,7 +1749,7 @@ let installRequest
 let offlineReady=false
 const isLocalFile=location.protocol==='file:'
 if(!isLocalFile && isSecureContext && 'serviceWorker' in navigator){
-  navigator.serviceWorker.register('./ddz-sw.js',{scope:'./doudizhu.html'})
+  navigator.serviceWorker.register('./ddz-sw.js',{scope:'./'})
     .then(()=>navigator.serviceWorker.ready)
     .then(()=>{offlineReady=true})
     .catch(()=>{offlineReady=false})
@@ -1829,7 +1829,7 @@ function showWelcome(){
   clearChat()
   silence()
   game=null
-  document.querySelector('.version').textContent='单机 · 好友房'
+  document.querySelector('.version').textContent='闲庭斗地主'
   document.body.classList.add('lobby')
   selectPortrait(record.avatar)
 }
@@ -2060,6 +2060,7 @@ window.addEventListener('resize',()=>{if(game) layout()})
 updateSound()
 updateMusic()
 showWelcome()
+if(new URLSearchParams(location.search).has('friends')) $('online').click()
 </script>
 <script id="voice-data" type="application/json">
 [

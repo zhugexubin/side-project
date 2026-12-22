@@ -1,5 +1,5 @@
 const cacheName='xianting-ddz-v1'
-const assets=['doudizhu.html','peerjs.min.js','doudizhu.webmanifest','ddz-180.png','ddz-192.png','ddz-512.png']
+const assets=['games.html','games.js','shengji.js','doudizhu.html','peerjs.min.js','doudizhu.webmanifest','ddz-180.png','ddz-192.png','ddz-512.png']
 const urls=assets.map(path=>new URL(path,self.location.href).href)
 
 self.addEventListener('install',event=>{
@@ -14,6 +14,7 @@ self.addEventListener('fetch',event=>{
   const request=event.request
   const url=new URL(request.url)
   url.search=''
+  url.hash=''
   if(request.method!=='GET' || !urls.includes(url.href)) return
   event.respondWith(loadAsset(request,url.href))
 })

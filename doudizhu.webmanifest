@@ -1,9 +1,9 @@
 {
-  "name": "闲庭斗地主",
-  "short_name": "闲庭斗地主",
+  "name": "闲庭牌社",
+  "short_name": "闲庭牌社",
   "lang": "zh-CN",
   "id": "./doudizhu.html",
-  "start_url": "./doudizhu.html",
+  "start_url": "./games.html",
   "scope": "./",
   "display": "standalone",
   "theme_color": "#0b2521",
