@@ -3,9 +3,9 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const source=fs.readFileSync(require.resolve('../games.js'),'utf8')
 const extract=(start,end)=>source.slice(source.indexOf('function '+start),source.indexOf(end,source.indexOf('function '+start)))
-const callName=new Function(extract('callName','const sound=')+'return callName')()
+const {callName,callParts}=new Function('Baohuang',extract('callName','const sound=')+'return {callName,callParts}')(require('../baohuang'))
 const turnTime=new Function('turnMs',extract('turnTime','function start(previous)')+'return turnTime')(30000)
-const clips=require('../calls.json')
+const clips=require('../calls.js')
 const G=require('../guandan'),S=require('../shengji'),B=require('../baohuang')
 
 test('只有第一手享有60秒，之后重新领出仍为30秒',()=>{
@@ -34,5 +34,19 @@ test('实际出牌匹配离线报牌音频，升级区分拖拉机和散牌跟�
       const name=callName(engine,g,m)
       assert.ok(clips[name]?.length>200,name)
     }
+  }
+})
+
+test('保皇逐张数报点，挂王区分所挂的底牌，皇牌和侍卫单独报',()=>{
+  const say=cards=>callParts(B,{},B.choices({hand:cards},cards)[0])
+  assert.deepEqual(say([8,9,10,11]),['四张','点2'])
+  assert.deepEqual(say([20,21,22,23]),['四张','点5'])
+  assert.deepEqual(say([12,13,106]),['两张','点3','挂王'])
+  assert.deepEqual(say([53]),['皇牌'])
+  assert.deepEqual(say([52]),['侍卫'])
+  assert.deepEqual(callParts(B,{},{cards:[]}),['不要'])
+  for(let r=0;r<16;r++) assert.ok(clips['点'+r])
+  for(const m of B.moves({},Array.from({length:216},(_,i)=>i))){
+    for(const key of callParts(B,{},m)) assert.ok(clips[key],key)
   }
 })

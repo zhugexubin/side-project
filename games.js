@@ -22,52 +22,80 @@ function callName(engine,g,m){
     if(r>=13 && n>1) return (n===2?'对':'三个')+(r===13?'小王':'大王')
     return type+(r>=13?r:(r+12)%13)
   }
-  if(/^\d+张$/.test(type)) return '四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六'.split(' ')[n-4]+'张'
+  if(/^\d+张$/.test(type)) return countName(n)
   return type
+}
+function callParts(engine,g,m){
+  const name=callName(engine,g,m)
+  if(engine!==Baohuang || !m.cards.length) return [name]
+  if(m.cards.length===1 && m.cards[0]===53) return ['皇牌']
+  if(m.type==='挂王'){
+    const count=m.cards.filter(id=>engine.rank(id)===m.point).length
+    return [countName(count),'点'+m.point,'挂王']
+  }
+  return m.cards.length>=4?[name,'点'+m.point]:[name]
+}
+function countName(n){
+  return '一 两 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六'.split(' ')[n-1]+'张'
 }
 // Reuse the original instrumental track. Decode once so offline playback
 // doesn't depend on browser support for cached media range requests.
 const sound=(()=>{
   let ctx,music,fx,track,loading
-  const enabled={music:true,fx:true}
-  const labels={music:'背景音乐',fx:'音效和中文报牌'}
-  let clips,voiceEnd=0,session=0,queue=Promise.resolve()
+  const enabled={music:true,fx:true,voice:true}
+  const labels={music:'背景音乐',fx:'游戏音效',voice:'中文报牌'}
+  let voiceEnd=0,session=0,queue=Promise.resolve()
   const sources=new Set(),decoded=new Map()
   function hush(){
     session++
+    window.speechSynthesis?.cancel()
     for(const src of sources) src.stop()
     sources.clear()
     voiceEnd=0
   }
-  function call(g){
-    const m=g.trick.at(-1)
-    if(!ctx || !enabled.fx || document.hidden || !m || (S===Shengji && ended(g))) return
-    const phrase=callName(S,g,m)
+  function speak(parts,seat){
+    if(!enabled.voice || document.hidden) return
     const current=session
+
+    const fallback=()=>{
+      if(current!==session || !enabled.voice || document.hidden || !window.speechSynthesis) return
+      const text=parts.map(key=>{
+        if(key.startsWith('点')) return Baohuang.ranks[Number(key.slice(1))]
+        return key.replace(/^(单张|对子|三张)(\d+)$/,(_,type,index)=>type+'三 四 五 六 七 八 九 十 钩 圈 凯 尖 二 小王 大王'.split(' ')[index])
+      }).join('')
+      const phrase=new SpeechSynthesisUtterance(text)
+      phrase.lang='zh-CN'
+      phrase.rate=1.2
+      speechSynthesis.speak(phrase)
+    }
     queue=queue.then(async()=>{
       if(current!==session) return
-      clips??=fetch('./calls.json').then(r=>r.json()).catch(e=>{clips=null;throw e})
-      const data=(await clips)[phrase]
-      if(!data) return
-      if(!decoded.has(phrase)){
-        const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0))
-        decoded.set(phrase,await ctx.decodeAudioData(bytes.buffer))
+      if(!ctx) return fallback()
+      const buffers=await Promise.all(parts.map(key=>{
+        if(!decoded.has(key)){
+          const bytes=Uint8Array.from(atob(tableCalls[key]),c=>c.charCodeAt(0))
+          decoded.set(key,ctx.decodeAudioData(bytes.buffer))
+        }
+        return decoded.get(key)
+      }))
+      if(current!==session || !enabled.voice || document.hidden) return
+      if(ctx.state!=='running') return fallback()
+      const rate=[1.12,1.23,1.05,1.17,1.1][seat]
+      for(const buffer of buffers){
+        const src=ctx.createBufferSource()
+        src.buffer=buffer
+        src.playbackRate.value=rate
+        src.connect(ctx.destination)
+        const start=Math.max(ctx.currentTime,voiceEnd)
+        voiceEnd=start+buffer.duration/rate
+        sources.add(src)
+        src.onended=()=>sources.delete(src)
+        src.start(start)
       }
-      if(current!==session || !state || !enabled.fx || document.hidden) return
-      const src=ctx.createBufferSource()
-      src.buffer=decoded.get(phrase)
-      const rate=[1.12,1.23,1.05,1.17,1.1][m.seat]
-      src.playbackRate.value=rate
-      src.connect(fx)
-      const start=Math.max(ctx.currentTime,voiceEnd)
-      voiceEnd=start+src.buffer.duration/rate
-      sources.add(src)
-      src.onended=()=>sources.delete(src)
-      src.start(start)
-    }).catch(()=>{})
+    }).catch(fallback)
   }
   function mix(){
-    if(!state || document.hidden || !enabled.fx) hush()
+    if(!state || document.hidden || !enabled.voice) hush()
     if(!ctx) return
     const playing=state && !document.hidden
     music.gain.setTargetAtTime(playing && enabled.music ? .24 : 0,ctx.currentTime,.06)
@@ -111,8 +139,10 @@ const sound=(()=>{
     tone.stop(at+length)
   }
   function event(g){
-    if(g.trick.length) call(g)
-    else if(g.number===1) hush()
+    if(g.trick.length){
+      const last=g.trick.at(-1)
+      if(S!==Shengji || !ended(g)) speak(callParts(S,g,last),last.seat)
+    }else if(g.number===1) hush()
     if(g.phase==='trump' || (g.order && g.number===1 && !g.trick.length)){
       mix()
       for(let i=0;i<7;i++) note(650+i*50,i*.055,.085,.06,105)
@@ -147,6 +177,7 @@ const sound=(()=>{
       try{localStorage.setItem('sj.'+key,enabled[key]?'on':'off')}catch{}
       refresh()
       mix()
+      if(key==='voice' && enabled.voice) speak(['报牌开启'],0)
       if(key==='fx') note(784,0,.22)
     }
   }

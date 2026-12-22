@@ -443,8 +443,20 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
  #table.bh .seat b{font-size:10px;padding-inline:3px}
  #table.bh .turnClock{padding-inline:3px}
 }
+#voice{position:relative;font-size:13px;padding:7px 9px}
+#voice[aria-pressed=true]{color:#fff1bc;background:#256d55}
+@media(max-width:420px){
+ #voice,header button{padding-inline:5px;font-size:12px}
+ header,nav{gap:3px}
+ #brand{font-size:12px;letter-spacing:0}
+ #music,#fx{width:26px;height:26px}
+}
+@media(orientation:landscape) and (max-width:760px){
+ #bar{left:36%}
+ body:has(#table:not([hidden])) header button{padding-inline:4px}
+}
 </style>
-<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span></span>规则</button></nav></header>
+<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="voice">报牌</button><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span></span>规则</button></nav></header>
 <main id="hall">
 <h1>游戏大厅</h1>
 <div class="tiles">
@@ -478,5 +490,6 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
 <script src="shengji.js"></script>
 <script defer src="peerjs.min.js"></script>
 <script src="rack.js"></script>
+<script src="calls.js"></script>
 <script src="games.js"></script>
 </html>
