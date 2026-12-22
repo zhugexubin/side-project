@@ -455,29 +455,42 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
  #bar{left:36%}
  body:has(#table:not([hidden])) header button{padding-inline:4px}
 }
-.tile:nth-child(5){grid-column:1/-1;background:radial-gradient(ellipse at 50% 15%,#499575,transparent 70%),#155041}
+.tile:nth-child(6){background:radial-gradient(ellipse at 50% 15%,#bd5878,transparent 70%),#732c4b}
+.tile:nth-child(5){background:radial-gradient(ellipse at 50% 15%,#499575,transparent 70%),#155041}
+#table.fk #bar button.deal{padding:4px 8px;font-weight:bold}
+#table.fk .shortcuts button:first-child{color:#ffdc94}
 @media(orientation:landscape),(min-width:761px){
- .tile:nth-child(5){display:flex;flex-direction:row;align-items:center;justify-content:center;gap:2vw;min-height:0;padding:18px 12px}
- .tile:nth-child(5) .fan{display:none}
- .tile:nth-child(5) p{margin:0}
+ #hall{gap:12px;padding-block:12px}
+ .tiles{gap:12px}
+ .tile{min-height:0;height:clamp(130px,23dvh,226px)}
+ .tile .fan{margin:-38px 0}
 }
-@media(orientation:landscape) and (max-height:490px){
- #hall{padding:6px 3vw}
- .tiles{gap:6px}
- .tile{min-height:0;padding:6px;height:clamp(90px,33dvh,150px)}
- .tile:nth-child(5){padding:4px;height:clamp(46px,15dvh,74px)}
- .tile p{margin:3px 0 6px}
+@media(orientation:landscape) and (max-height:540px){
+ #hall{padding:5px 3vw}
+ #hall h1,#hall small{display:none}
+ #hall .tiles{gap:5px}
+ #hall .tile{padding:3px;height:calc((100dvh - 72px)/3);min-height:80px}
+ #hall .tile .fan{margin:-52px 0;transform:scale(.4)}
+ #hall .tile h2{font-size:19px}
+ #hall .tile p{font-size:12px;margin:1px 0 4px}
+ #hall .launch>*{font-size:12px;padding:4px 8px}
 }
 @media(orientation:portrait) and (max-width:760px){
- #hall{padding-block:8px;gap:8px}
- #hall .tiles{gap:7px}
- #hall .tile{height:clamp(96px,16dvh,158px);min-height:0;padding-block:4px}
- #hall .tile .fan{margin:-40px 0}
+ #hall{padding-block:6px;gap:6px}
+ #hall .tiles{gap:6px}
+ #hall .tile{height:clamp(96px,14dvh,160px);min-height:0;padding-block:3px}
+ #hall .tile .fan{margin:-45px 0;transform:scale(.43)}
+ #hall .tile h2{font-size:21px}
+ #hall .tile p{margin:2px 0 5px}
+ #hall .launch>*{padding:6px 10px}
 }
-@media(orientation:portrait) and (max-height:650px){
+@media(orientation:portrait) and (max-height:760px){
  #hall h1,#hall small{display:none}
- #hall .tile h2{font-size:18px}
- #hall .tile p{margin:1px 0 4px}
+ #hall .tile{height:calc((100dvh - 92px)/6);min-height:79px}
+ #hall .tile h2{font-size:17px}
+ #hall .tile p{font-size:11px;margin:0 0 2px}
+ #hall .tile .fan{margin:-54px 0;transform:scale(.34)}
+ #hall .tile .launch>*{font-size:12px;padding:4px 8px}
 }
 #table.gj #field{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;align-items:center}
 #table.gj .seat{position:static;transform:none;flex-direction:column;justify-content:center;gap:3px;width:100%}
@@ -548,11 +561,17 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
  <h2>够级</h2><p>六人联邦 · 三对三</p>
  <div class="launch"><button class="primary" id="gjSolo">单机游戏</button><button id="gjOnline">好友对战</button></div>
 </article>
+<article class="tile">
+ <div class="fan" aria-hidden="true"><i class="red" data-suit="♥">5</i><i class="red" data-suit="♥">K</i><i class="red" data-suit="♥">10</i></div>
+ <h2>五十K</h2><p>四人抓分 · 5 / 10 / K</p>
+ <div class="launch"><button class="primary" id="fkSolo">单机游戏</button><button id="fkOnline">好友对战</button></div>
+</article>
 </div>
 <small>单机可离线游玩 · 好友房可用机器人补位</small>
 </main>
 <main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><section id="rack" aria-label="我的手牌"><div id="tools"></div><div id="hand"></div></section></main>
 <dialog id="modal"></dialog>
+<script src="fiftyk.js"></script>
 <script src="gouji.js"></script>
 <script src="baohuang.js"></script>
 <script src="guandan.js"></script>

@@ -60,3 +60,12 @@ test('够级四副牌的王无身份标记，挂2及对头够级牌可离线报�
   assert.deepEqual(say([48,49]),['对子11','够级'])
   for(const name of ['挂2','够级']) assert.ok(clips[name]?.length>200)
 })
+
+test('正副五十K各自播报，开局首手60秒',()=>{
+  const F=require('../fiftyk')
+  assert.equal(turnTime(F.deal()),60000)
+  for(const [cards,key] of [[[12,32,44],'正五十K'],[[12,33,44],'副五十K']]){
+    assert.deepEqual(callParts(F,{},F.choices({},cards)[0]),[key])
+    assert.ok(clips[key]?.length>200)
+  }
+})
