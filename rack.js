@@ -62,6 +62,20 @@ const Rack=(()=>{
     while(pack(limit).length>count) limit++
     return pack(limit)
   }
-  return {groups,options,lines}
+  function columns(S,g,gd,limit){
+    const bins=new Map()
+    for(const id of g.hand){
+      const key=gd?S.rank(id):S.face(id)
+      if(!bins.has(key)) bins.set(key,[])
+      bins.get(key).push(id)
+    }
+    const result=[]
+    for(const cards of bins.values()){
+      const size=Math.ceil(cards.length/Math.ceil(cards.length/limit))
+      for(let i=0;i<cards.length;i+=size) result.push(cards.slice(i,i+size))
+    }
+    return result
+  }
+  return {groups,options,lines,columns}
 })()
 if(typeof module!=='undefined') module.exports=Rack

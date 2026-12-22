@@ -43,3 +43,18 @@ test('不同屏幕行数和理牌方式下，每张手牌都只出现一次，�
     }
   }
 })
+
+test('叠牌按掼蛋点数或升级牌面分列，高炸拆成相邻且均衡的两列',()=>{
+  const g={hand:[4,5,6,7,58,59,60,61,8,9]}
+  assert.deepEqual(Rack.columns(G,g,true,5),[[4,5,6,7],[58,59,60,61],[8,9]])
+  assert.deepEqual(Rack.columns(S,g,false,4),[[4,58],[5,59],[6,60],[7,61],[8],[9]])
+  assert.deepEqual(Rack.columns(G,{hand:[]},true,4),[])
+  for(const engine of [S,G]){
+    const round=engine.deal()
+    if(engine===S) engine.act(round,1)
+    const hand=engine.view(round,0)
+    const piles=Rack.columns(engine,hand,engine===G,4)
+    assert.deepEqual(piles.flat().sort(),hand.hand.slice().sort())
+    assert.ok(piles.every(pile=>pile.length<=4))
+  }
+})

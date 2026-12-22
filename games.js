@@ -141,7 +141,7 @@ function selectGame(engine){
   $('rules').querySelector('span').textContent=gameName()
 }
 function gdRules(){
-  dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。点 ⇄ 切换理牌方式。横滑查看牌型，重复点同一牌型可轮换选牌，点 ↻ 切换出法。',[
+  dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。默认同点数叠放，可滑动连选，点 ⇄ 切换理牌方式。横滑查看牌型，重复点同一牌型可轮换选牌，点 ↻ 切换出法。',[
     paragraph('可出单张、对子、三张、三带二、五张顺子、三连对、钢板（连续两组三张）。连牌按原点数，A 可接 2 或 K。同型比大小，首家出完无人压时由对家接风。'),
     paragraph('四王炸最大，其次为六张及以上炸弹、同花顺、五炸、四炸。炸弹先比张数，再比点数。'),
     paragraph('头游和对家包揽前二为双下，升 3 级。对家第三升 2 级，末游升 1 级。打 A 时本队拿头游且对家不垫底即通关。'),
@@ -164,7 +164,7 @@ function gdHistory(){
   })
   dialog('上一轮',nameOf(winner)+' 拿到牌权', [...rows,button('返回',()=>modal.close(),true)])
 }
-const sortModes=new Map([[Guandan,true],[Shengji,false]])
+const sortModes=new Map([[Guandan,0],[Shengji,0]])
 let resizeHand
 window.addEventListener('resize',()=>resizeHand?.())
 function paintSelection(){
@@ -181,13 +181,110 @@ function renderRack(g,select,refresh){
   const suit=follow && S.group(g,follow[0])
   const mustFollow=follow && g.hand.filter(id=>S.group(g,id)===suit).length>=follow.length
   const patterns=Rack.options(S,g,gd)
-  const mode=button('',()=>{sortModes.set(S,!sortModes.get(S));layout()})
+  const mode=button('',()=>{sortModes.set(S,(sortModes.get(S)+1)%3);layout()})
   mode.title='切换手牌排列'
   const shortcuts=document.createElement('div')
   shortcuts.className='shortcuts'
   tools.replaceChildren(mode,shortcuts)
+  // Apply the first card's action once per crossed card. Leave ordinary
+  // taps and keyboard activation to the button's native click handler.
+  let stroke,ignoreClick=false
+  hand.onpointerdown=e=>{
+    ignoreClick=false
+    const el=e.target.closest('.pile .card')
+    if(!select || !el || !e.isPrimary || e.button!==0) return
+    const id=Number(el.dataset.id)
+    stroke={el,pointer:e.pointerId,ids:new Set([id]),before:picked,remove:picked.includes(id),x:e.clientX,y:e.clientY}
+  }
+  hand.onpointermove=e=>{
+    if(stroke?.pointer!==e.pointerId) return
+    const dx=e.clientX-stroke.x,dy=e.clientY-stroke.y
+    const steps=Math.ceil(Math.hypot(dx,dy)/7)
+    const n=stroke.ids.size
+    for(let i=1;i<=steps;i++){
+      const el=document.elementFromPoint(stroke.x+dx*i/steps,stroke.y+dy*i/steps)?.closest('.pile .card')
+      if(el) stroke.ids.add(Number(el.dataset.id))
+    }
+    stroke.x=e.clientX
+    stroke.y=e.clientY
+    if(stroke.ids.size===n) return
+    ignoreClick=true
+    picked=stroke.before.filter(id=>!stroke.ids.has(id))
+    if(!stroke.remove) picked.push(...stroke.ids)
+    sound.note(stroke.remove?440:740,0,.05)
+    refresh()
+  }
+  hand.onpointerup=e=>{
+    if(stroke?.pointer!==e.pointerId) return
+    // Touch browsers can suppress the compatibility click after a swipe.
+    if(e.pointerType==='touch' && !ignoreClick){
+      ignoreClick=true
+      stroke.el.click()
+    }
+    stroke=null
+  }
+  hand.onpointercancel=hand.onpointerleave=()=>{stroke=null}
+  // Stack identical faces in Shengji, equal ranks in Guandan. Split very
+  // tall bombs into neighboring columns so every card remains reachable.
+  function stack(){
+    const wide=innerWidth>innerHeight
+    const compact=wide && innerHeight<=460
+    const width=hand.clientWidth
+    const columns=Rack.columns(S,g,gd,compact?4:5)
+    const maxCols=Math.max(1,Math.floor(width/(wide?(gd?32:26):gd?42:32)))
+    const lines=Math.min(columns.length>0?3:1,Math.ceil(columns.length/maxCols))
+    const perLine=Math.ceil(columns.length/Math.max(1,lines))
+    hand.replaceChildren()
+    if(!perLine) return
+    const rows=[]
+    for(let i=0;i<columns.length;i+=perLine) rows.push(columns.slice(i,i+perLine))
+    const levels=rows.reduce((n,row)=>n+Math.max(...row.map(c=>c.length)),0)
+    const budget=innerHeight*(wide?(compact ? .32 : .36):.38)
+    const cell=Math.min(82,(width-10)/perLine)
+    const strip=Math.max(17,Math.min(34,cell*.7,budget/(levels+rows.length*1.45)))
+    const tail=Math.max(0,Math.min(cell*.98,(budget-strip*levels)/rows.length))
+    hand.style.setProperty('--strip',strip+'px')
+    hand.style.setProperty('--tail',tail+'px')
+    hand.style.setProperty('--rank',Math.max(11,Math.min(28,strip*.81,cell*.435))+'px')
+    for(const cards of rows){
+      const row=document.createElement('div')
+      row.className='rackRow piles'
+      row.style.width=Math.min(width,cell*cards.length)+'px'
+      for(const ids of cards){
+        const pile=document.createElement('div')
+        pile.className='pile'
+        for(const id of ids){
+          const el=makeCard(id)
+          el.dataset.pip=S.face(id)>=52?'★':S.suits[S.suit(id)]
+          pile.append(el)
+        }
+        row.append(pile)
+      }
+      hand.append(row)
+    }
+    paintSelection()
+  }
+  function makeCard(id){
+    const el=card(id)
+    el.dataset.id=id
+    el.disabled=!select
+    el.setAttribute('aria-label',el.textContent+(el.classList.contains('wild')?' 配牌':''))
+    if(mustFollow && S.group(g,id)!==suit) el.classList.add('dim')
+    el.onclick=e=>{
+      if(ignoreClick && e.detail) return
+      sound.note(picked.includes(id)?440:740,0,.09)
+      picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
+      refresh()
+    }
+    return el
+  }
   function layout(){
-    const byType=sortModes.get(S)
+    const style=sortModes.get(S)
+    if(!style){
+      mode.textContent='叠牌 ⇄'
+      return stack()
+    }
+    const byType=style===1
     mode.textContent=(byType?'按牌型':gd?'按点数':'按花色')+' ⇄'
     const units=Rack.groups(S,g,gd,byType,patterns)
     const width=hand.clientWidth
@@ -209,16 +306,8 @@ function renderRack(g,select,refresh){
         }
         block.style.flexGrow=Number(block.style.flexGrow)+cards.length
         for(const id of cards){
-          const el=card(id)
-          el.dataset.id=id
-          el.disabled=!select
+          const el=makeCard(id)
           if(kind==='pair') el.classList.add('twin')
-          if(mustFollow && S.group(g,id)!==suit) el.classList.add('dim')
-          el.onclick=()=>{
-            sound.note(picked.includes(id)?440:740,0,.09)
-            picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
-            refresh()
-          }
           block.append(el)
         }
       }
@@ -324,7 +413,7 @@ $('rules').onclick=()=>{
 }
 const sjRules=()=>dialog('升级 · 双副拖拉机',
  '四人对家组队，从 2 打到 A。♟ 代表机器人。庄家选主，拿底后扣 8 张。金色为主牌，大王 ＞ 小王 ＞ 主级牌 ＞ 副级牌 ＞ 主花色普通牌。同大小先出者胜。',
- [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。点 ⇄ 切换理牌方式，绿色底线标记对子。点牌型可轮换选牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
+ [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。默认同花同点叠放，可滑动连选，点 ⇄ 切换理牌方式。点牌型可轮换选牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
  paragraph('5 计 5 分，10 和 K 各计 10 分。闲家赢末墩，底分按单张、对子、拖拉机分别乘 2、4、8。闲家得 0、1–39、40–79 分，庄家队分别升 3、2、1 级，对家接庄。满 80 分换下家坐庄，每多 40 分闲家升一级。升过 A 获胜。'),
  paragraph('选主、扣底和每次出牌各限 30 秒。超时仅代打本回合，查看规则时继续计时。单机托管会在下一局自动关闭。'),button('知道了',()=>modal.close(),true)])
 function paragraph(text){
@@ -377,6 +466,22 @@ function countdown(label){
   clock=setInterval(tick,150)
   tick()
 }
+// Vector portraits are embedded so they also work offline.
+function portrait(position){
+  const el=document.createElement('i')
+  el.className='portrait'
+  el.setAttribute('aria-hidden','true')
+  const [bg,fur,ears,mask]=[
+    ['#fff2ce','#ffc145','<path d="M25 20Q15 1 31 14Q44 0 37 21" fill="#ed9125"/>','<path fill="#ff8425" d="M24 38L32 33L40 38L32 44Z"/>'],
+    ['#ffebd4','#ee813e','<path fill="#ee813e" d="M10 32L7 6L27 18H37L57 6L54 32Z"/>','<path fill="white" d="M9 30Q25 30 32 42Q39 30 55 30Q55 56 32 56Q9 56 9 30"/>'],
+    ['#d9f5f9','#fff','<g fill="#25353c"><circle cx="15" cy="16" r="11"/><circle cx="49" cy="16" r="11"/></g>','<g fill="#28353b"><ellipse cx="21" cy="32" rx="8" ry="9"/><ellipse cx="43" cy="32" rx="8" ry="9"/></g>'],
+    ['#ffe0e3','#ffeccd','<g fill="#ad6749"><ellipse cx="12" cy="29" rx="10" ry="17"/><ellipse cx="52" cy="29" rx="10" ry="17"/></g>','<ellipse cx="21" cy="31" rx="10" ry="12" fill="#d79466"/>']
+  ][position]
+  el.innerHTML=`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${bg}"/>${ears}<ellipse cx="32" cy="35" rx="23" ry="22" fill="${fur}"/>${mask}
+    <g fill="#29212a"><circle cx="22" cy="32" r="4"/><circle cx="42" cy="32" r="4"/>${position?'<ellipse cx="32" cy="39" rx="4" ry="3"/><path d="M27 43Q32 48 37 43" fill="none" stroke="#352c29" stroke-width="2"/>':''}</g>
+    <g fill="white"><circle cx="21" cy="31" r="1.6"/><circle cx="41" cy="31" r="1.6"/></g><g fill="#ff8686" opacity=".65"><ellipse cx="16" cy="40" rx="4" ry="2.5"/><ellipse cx="48" cy="40" rx="4" ry="2.5"/></g></svg>`
+  return el
+}
 function display(){
   const g=state
   clearInterval(clock)
@@ -389,7 +494,14 @@ function display(){
   const gd=S===Guandan
   $('brand').textContent=room?gameName()+' · '+room.code:'♠ '+gameName()
   const mine=me%2
-  $('bar').textContent='我方 '+(S.ranks[g.levels[mine]]||'通关')+' · 对方 '+(S.ranks[g.levels[1-mine]]||'通关')+(gd?' ｜ 打 '+S.ranks[g.level]+' · ♥'+S.ranks[g.level]+' 配': ' ｜ 主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' ｜ 闲家 '+g.score+' 分')
+  const level=team=>S.ranks[g.levels[team]]||'通关'
+  const summary=[['ours','我方 '+level(mine)],['deal',gd?'打 '+S.ranks[g.level]+' · ♥'+S.ranks[g.level]+' 配':'主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' · 闲 '+g.score+' 分'],['theirs','对方 '+level(1-mine)]]
+  $('bar').replaceChildren(...summary.map(([cls,text])=>{
+    const chip=document.createElement('span')
+    chip.className=cls
+    chip.textContent=text
+    return chip
+  }))
   if(gd && (g.tribute.length || g.resisted)){
     $('bar').append(button(g.resisted?'抗贡':'贡牌',()=>{
       const rows=g.tribute.map(t=>{
@@ -407,9 +519,9 @@ function display(){
   $('previous').hidden=!g.previous
   g.sizes.forEach((n,i)=>{
     const seat=document.createElement('div')
-    seat.className='seat s'+relative(i)+(i===g.turn?' active':'')
+    seat.className='seat s'+relative(i)+(i===g.turn && !ended(g)?' active':'')
     const label=document.createElement('b')
-    label.textContent=nameOf(i)+(i===g.dealer?' · 庄':'')+(bots.includes(i)?' ♟':'')+' · '+n+'张'
+    label.textContent=nameOf(i)+(i===g.dealer?' · 庄':'')+(bots.includes(i)?' ♟':'')+'  '+n+'张'
     if(gd && g.order.includes(i)) label.textContent=nameOf(i)+' · '+place(g,g.order.indexOf(i))
     if(i===g.turn && !ended(g) && g.phase!=='pause') countdown(label)
     const row=document.createElement('div')
@@ -417,7 +529,7 @@ function display(){
     const play=g.trick.findLast(t=>t.seat===i)
     if(play && !play.cards.length) row.textContent='不要'
     if(play) row.append(...play.cards.map(card))
-    seat.append(label,row)
+    seat.append(portrait(relative(i)),label,row)
     field.append(seat)
   })
   const controls=$('controls'), notice=$('notice')
