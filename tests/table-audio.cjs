@@ -50,3 +50,13 @@ test('保皇逐张数报点，挂王区分所挂的底牌，皇牌和侍卫单�
     for(const key of callParts(B,{},m)) assert.ok(clips[key],key)
   }
 })
+
+test('够级四副牌的王无身份标记，挂2及对头够级牌可离线报牌',()=>{
+  const engine=require('../gouji')
+  const say=cards=>callParts(engine,{duel:true},engine.choices({hand:cards},cards)[0])
+  assert.deepEqual(say([53]),['单张14'])
+  assert.deepEqual(say([52]),['单张13'])
+  assert.deepEqual(say([12,13,0]),['两张','点3','挂2'])
+  assert.deepEqual(say([48,49]),['对子11','够级'])
+  for(const name of ['挂2','够级']) assert.ok(clips[name]?.length>200)
+})
