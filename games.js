@@ -116,6 +116,7 @@ function dialog(title,message,actions){
   if(!modal.open) modal.showModal()
 }
 function exit(message){
+  resizeHand=null
   const old=room
   room=game=state=null
   sound.mix()
@@ -140,7 +141,7 @@ function selectGame(engine){
   $('rules').querySelector('span').textContent=gameName()
 }
 function gdRules(){
-  dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。点 ↻ 切换可出的牌型。',[
+  dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。点 ⇄ 切换理牌方式。横滑查看牌型，重复点同一牌型可轮换选牌，点 ↻ 切换出法。',[
     paragraph('可出单张、对子、三张、三带二、五张顺子、三连对、钢板（连续两组三张）。连牌按原点数，A 可接 2 或 K。同型比大小，首家出完无人压时由对家接风。'),
     paragraph('四王炸最大，其次为六张及以上炸弹、同花顺、五炸、四炸。炸弹先比张数，再比点数。'),
     paragraph('头游和对家包揽前二为双下，升 3 级。对家第三升 2 级，末游升 1 级。打 A 时本队拿头游且对家不垫底即通关。'),
@@ -162,6 +163,111 @@ function gdHistory(){
     return row
   })
   dialog('上一轮',nameOf(winner)+' 拿到牌权', [...rows,button('返回',()=>modal.close(),true)])
+}
+const sortModes=new Map([[Guandan,true],[Shengji,false]])
+let resizeHand
+window.addEventListener('resize',()=>resizeHand?.())
+function paintSelection(){
+  for(const el of $('hand').querySelectorAll('.card')){
+    const on=picked.includes(Number(el.dataset.id))
+    el.classList.toggle('picked',on)
+    el.setAttribute('aria-pressed',on)
+  }
+}
+function renderRack(g,select,refresh){
+  const gd=S===Guandan, hand=$('hand'), tools=$('tools')
+  const local={...g,hands:{[me]:g.hand}}
+  const follow=!gd && select && g.trick[0]?.cards
+  const suit=follow && S.group(g,follow[0])
+  const mustFollow=follow && g.hand.filter(id=>S.group(g,id)===suit).length>=follow.length
+  const patterns=Rack.options(S,g,gd)
+  const mode=button('',()=>{sortModes.set(S,!sortModes.get(S));layout()})
+  mode.title='切换手牌排列'
+  const shortcuts=document.createElement('div')
+  shortcuts.className='shortcuts'
+  tools.replaceChildren(mode,shortcuts)
+  function layout(){
+    const byType=sortModes.get(S)
+    mode.textContent=(byType?'按牌型':gd?'按点数':'按花色')+' ⇄'
+    const units=Rack.groups(S,g,gd,byType,patterns)
+    const width=hand.clientWidth
+    const rows=Rack.lines(units,Math.min(width<530?3:2,Math.max(1,Math.ceil(g.hand.length*35/Math.max(1,width)))))
+    const suitNames={'主':'主牌','♠':'♠ 黑桃','♦':'♦ 方块','♥':'♥ 红心','♣':'♣ 梅花'}
+    const unitsForLabel=new Map()
+    for(const {label,cards} of units) unitsForLabel.set(label,(unitsForLabel.get(label)||0)+cards.length)
+    hand.replaceChildren()
+    for(const units of rows){
+      const row=document.createElement('div')
+      row.className='rackRow'
+      let block
+      for(const {cards,label,kind} of units){
+        if(!block || block.dataset.label!==label || (gd && kind!=='single')){
+          block=document.createElement('div')
+          block.className='packet '+kind
+          block.dataset.label=label
+          row.append(block)
+        }
+        block.style.flexGrow=Number(block.style.flexGrow)+cards.length
+        for(const id of cards){
+          const el=card(id)
+          el.dataset.id=id
+          el.disabled=!select
+          if(kind==='pair') el.classList.add('twin')
+          if(mustFollow && S.group(g,id)!==suit) el.classList.add('dim')
+          el.onclick=()=>{
+            sound.note(picked.includes(id)?440:740,0,.09)
+            picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
+            refresh()
+          }
+          block.append(el)
+        }
+      }
+      for(const group of row.children){
+        const label=group.dataset.label
+        const n=group.childElementCount
+        const complete=!gd && n===unitsForLabel.get(label)
+        group.dataset.caption=!gd && n>=3 && suitNames[label]?suitNames[label]+(complete?' · '+n:''):label
+      }
+      row.style.maxWidth=(units.reduce((n,u)=>n+u.cards.length,0)*54)+'px'
+      hand.append(row)
+    }
+    paintSelection()
+  }
+  resizeHand=layout
+  layout()
+  const choices=new Map()
+  for(const m of patterns){
+    if(select && (gd?!S.beats(m,g.last):g.phase==='play' && S.error(local,m.cards))) continue
+    const name=m.power && m.power!==5.5?'炸弹':m.type
+    if(!choices.has(name)) choices.set(name,[])
+    choices.get(name).push(m)
+  }
+  for(const name of ['拖拉机','炸弹','同花顺','顺子','三连对','钢板','三带二','三张','对子']){
+    const list=choices.get(name)
+    if(!list) continue
+    if(gd){
+      const cost=m=>m.cards.filter(id=>S.wild(g,id)).length*100+m.power*16+m.high
+      list.sort((a,b)=>cost(a)-cost(b))
+    }
+    let i=0
+    const chip=button(name,()=>{
+      const move=list[i++%list.length]
+      if(select && g.phase!=='bury'){
+        picked=move.cards.slice()
+        refresh(move)
+      }else if(select){
+        const chosen=move.cards.every(id=>picked.includes(id))
+        const rest=picked.filter(id=>!move.cards.includes(id))
+        picked=chosen?rest:rest.concat(move.cards)
+        refresh()
+      }else{
+        for(const el of hand.querySelectorAll('.card')) el.classList.toggle('preview',move.cards.includes(Number(el.dataset.id)))
+      }
+    })
+    chip.title='点击轮换'+name
+    shortcuts.append(chip)
+  }
+  if(!shortcuts.childElementCount) shortcuts.textContent=select && g.phase==='play'?'点选手牌或使用提示':'共 '+g.hand.length+' 张'
 }
 function gdTable(g,active){
   const controls=$('controls'),notice=$('notice')
@@ -185,33 +291,20 @@ function gdTable(g,active){
   let variants=[],index=0,hint=0
   const hints=active?S.hints(g):[]
   const submit=button('出牌',()=>send({cards:picked,choice:index}),true)
-  function mark(){
-    Array.from($('hand').children).forEach((el,i)=>{
-      const selected=picked.includes(g.hand[i])
-      el.classList.toggle('picked',selected)
-      el.setAttribute('aria-pressed',selected)
-    })
-    index=0
+  function mark(preferred){
+    paintSelection()
     variants=S.choices(g,picked)
+    index=Math.max(0,variants.findIndex(m=>m.type===preferred?.type && m.high===preferred.high))
     submit.disabled=!variants.length
     if(variants.length>1){
-      const swap=button(describe(variants[0])+' ↻',()=>{
+      const swap=button(describe(variants[index])+' ↻',()=>{
         index=(index+1)%variants.length
         swap.textContent=describe(variants[index])+' ↻'
       })
       notice.replaceChildren(swap)
     }else notice.textContent=variants.length?describe(variants[0]):picked.length?'牌型无效或压不过上家':prompt
   }
-  for(const id of g.hand){
-    const el=card(id)
-    el.disabled=!active
-    el.onclick=()=>{
-      sound.note(picked.includes(id)?440:740,0,.09)
-      picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
-      mark()
-    }
-    $('hand').append(el)
-  }
+  renderRack(g,active,mark)
   if(active){
     if(g.last) controls.append(button('不要',()=>send([])))
     const tip=button('提示',()=>{picked=hints[hint++%hints.length].cards;mark()})
@@ -231,7 +324,7 @@ $('rules').onclick=()=>{
 }
 const sjRules=()=>dialog('升级 · 双副拖拉机',
  '四人对家组队，从 2 打到 A。♟ 代表机器人。庄家选主，拿底后扣 8 张。金色为主牌，大王 ＞ 小王 ＞ 主级牌 ＞ 副级牌 ＞ 主花色普通牌。同大小先出者胜。',
- [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
+ [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。点 ⇄ 切换理牌方式，绿色底线标记对子。点牌型可轮换选牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
  paragraph('5 计 5 分，10 和 K 各计 10 分。闲家赢末墩，底分按单张、对子、拖拉机分别乘 2、4、8。闲家得 0、1–39、40–79 分，庄家队分别升 3、2、1 级，对家接庄。满 80 分换下家坐庄，每多 40 分闲家升一级。升过 A 获胜。'),
  paragraph('选主、扣底和每次出牌各限 30 秒。超时仅代打本回合，查看规则时继续计时。单机托管会在下一局自动关闭。'),button('知道了',()=>modal.close(),true)])
 function paragraph(text){
@@ -288,6 +381,9 @@ function display(){
   const g=state
   clearInterval(clock)
   picked=[]
+  resizeHand=null
+  $('tools').replaceChildren()
+  $('rack').hidden=S===Guandan && ended(g)
   $('hall').hidden=true
   $('table').hidden=$('back').hidden=false
   const gd=S===Guandan
@@ -352,27 +448,14 @@ function shengjiTable(g,active,controls,notice){
   const hint=()=>S.suggest(local)
   const submit=button(g.phase==='bury'?'扣底':'出牌',()=>send(picked),true)
   function highlight(){
-    Array.from($('hand').children).forEach((el,i)=>{
-      const on=picked.includes(g.hand[i])
-      el.classList.toggle('picked',on)
-      el.setAttribute('aria-pressed',on)
-    })
+    paintSelection()
     const error=S.error(local,picked)
     submit.disabled=!!error
-    notice.textContent=picked.length?(error||'已选 '+picked.length+' 张'):'请'+task
+    const type=S.shape(g,picked)?(picked.length===1?'单张':picked.length===2?'对子':'拖拉机'):'跟牌'
+    notice.textContent=g.phase==='bury'?'扣底 '+picked.length+' / 8 张 · '+S.points(picked)+' 分':
+      picked.length?(error||type+' · '+picked.length+' 张'):'请'+task
   }
-  for(const id of g.hand){
-    const el=card(id)
-    el.disabled=!active||!select
-    if(active && g.trick.length && g.hand.filter(x=>S.group(g,x)===S.group(g,g.trick[0].cards[0])).length>=g.trick[0].cards.length &&
-      S.group(g,id)!==S.group(g,g.trick[0].cards[0])) el.classList.add('dim')
-    el.onclick=()=>{
-      sound.note(picked.includes(id)?440:740,0,.09)
-      picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
-      highlight()
-    }
-    $('hand').append(el)
-  }
+  renderRack(g,active && select,highlight)
   if(active && select){
     controls.append(button('提示',()=>{picked=hint();highlight()}),button('重选',()=>{picked=[];highlight()}),submit)
     highlight()

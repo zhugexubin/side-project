@@ -166,6 +166,6 @@ const Shengji=(()=>{
     return {...state,hand:sort(g,hands[seat]),sizes:hands.map(h=>h.length),
       bottom:['done','won'].includes(g.phase)?bottom:[]}
   }
-  return {deal,act,collect,view,suggest,group,rank,suit,face,ranks,suits,error,points,top}
+  return {runs,shape,deal,act,collect,view,suggest,group,rank,suit,face,ranks,suits,error,points,top}
 })()
 if(typeof module!=='undefined') module.exports=Shengji

@@ -182,6 +182,6 @@ const Guandan=(()=>{
     return best.cards
   }
   const group=(g,id)=>rank(id)===g.level?4:suit(id)
-  return {group,ranks,suits,face,suit,rank,wild,choices,hints,deal,view,act,collect,suggest,exchange}
+  return {moves,beats,group,ranks,suits,face,suit,rank,wild,choices,hints,deal,view,act,collect,suggest,exchange}
 })()
 if(typeof module!=='undefined') module.exports=Guandan

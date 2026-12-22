@@ -61,7 +61,6 @@ input{border:0;border-radius:10px;padding:11px;width:54%;text-align:center}
 .play{display:flex;justify-content:center;max-width:92%;flex-wrap:wrap}
 #notice{text-align:center;font-size:15px;min-height:20px;color:#fff2c7}
 #controls{justify-content:center;flex-wrap:wrap;gap:6px}
-#hand{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(39px,1fr));padding:10px 0 4px}
 .card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;color:#192929;line-height:1;background:#fffaf0;border-radius:5px;border:1px solid #d8c49c;font:bold 18px/1 Georgia;padding:3px 0;min-width:0;box-shadow:0 2px 3px #001b1855}
 .card.red{color:#c83024}.card.trump{background:#ffe1a0;border-color:#fdb347}
 .card.picked{transform:translateY(-7px);outline:3px solid #88ffe4;background:#aff3df}
@@ -74,7 +73,6 @@ input{border:0;border-radius:10px;padding:11px;width:54%;text-align:center}
  .fan{grid-row:1/3;transform:scale(.59);height:145px;margin:-14px 0}
  .tile p{font-size:13px;margin:0 0 12px}.tile h2{font-size:28px}
  .launch{grid-column:1/-1;gap:12px}.launch>*{padding:9px 21px}
- #hand{grid-template-columns:repeat(9,1fr)}
 }
 @media(max-width:720px),(max-height:560px){
  header{height:48px;padding:0 3%}strong{font-size:17px}button,a{font-size:14px;padding:8px 11px}
@@ -91,7 +89,6 @@ input{border:0;border-radius:10px;padding:11px;width:54%;text-align:center}
  #table{display:grid;grid-template-columns:1fr 36%;grid-template-rows:auto 1fr auto auto;gap:4px 9px;padding:4px 2vw}
  #field{grid-column:1;grid-row:1/4;min-height:0}
  #bar{text-align:center;font-size:12px}
- #hand{grid-column:1/-1;grid-template-columns:repeat(17,1fr);gap:2px;padding:5px 0 0}
  #hand .card{font-size:14px;padding:1px}
  #controls button{padding:5px 9px}
  .play .card{font-size:12px;padding:1px;width:22px}
@@ -130,7 +127,6 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
 .launch>*{white-space:nowrap;padding-inline:clamp(8px,1.7vw,20px)}
 #table.gd .play .card{width:clamp(20px,3vw,32px);margin-inline:-1px}
 .card.wild{background:#ffce70;box-shadow:inset 0 0 0 2px #d98828}
-#table.gd #hand{grid-template-columns:repeat(14,minmax(0,1fr))}
 #table.gd .play{color:var(--gold);font-size:13px}
 #table.gd #field:before{display:none}
 #rules{white-space:nowrap}
@@ -143,7 +139,6 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
  .tile p{font-size:13px;margin:5px 0 10px}
  .tile .launch{grid-column:2;gap:7px}
  .launch>*{padding:8px 12px}
- #table.gd #hand{grid-template-columns:repeat(9,1fr)}
 }
 @media(max-width:360px){
  .tile .fan{transform:scale(.42)}
@@ -170,6 +165,67 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
  .tile .launch{flex-direction:row}
  .launch>*{font-size:12px;padding:6px 3px}
 }
+#rack{grid-column:1/-1;min-width:0;background:linear-gradient(#072924b8,#031c1ac9);border:1px solid #acd7b533;border-radius:17px;padding:8px 9px}
+#tools,#tools .shortcuts,.rackRow,.packet{display:flex;align-items:center;gap:6px}
+#tools{margin-bottom:5px}
+#tools:empty{display:none}
+#tools button{font-size:14px;padding:6px 11px;white-space:nowrap}
+#tools>button{background:#204e44;color:#fff0c5;border-color:#e1c48591;font-weight:600}
+#tools .shortcuts{overflow:auto;color:#bdd6ca;font-size:13px;scrollbar-width:thin;padding-left:5px}
+.shortcuts button{background:#d4f5df0d;color:#def8eb;border-color:#a8dfc142}
+.shortcuts button:active{background:#397662}
+#hand{display:flex;flex-direction:column;align-items:center;gap:5px;padding:0}
+#hand:not(:has(.rackRow)){flex-direction:row;justify-content:center}
+#hand>.card{width:36px}
+.rackRow{width:100%;justify-content:center}
+.packet{position:relative;gap:2px;flex-basis:0;min-width:0;padding-top:19px;--ink:#a8c9bc}
+.packet:before{content:attr(data-caption);position:absolute;inset:0 0 auto;color:var(--ink);text-align:center;font:600 12px/16px sans-serif;background:linear-gradient(90deg,transparent,#ffffff0c,transparent);border-radius:5px;white-space:nowrap}
+.packet.pair{--ink:#80e5cc}
+.packet.run,.packet.triple{--ink:#c6b7ff}
+.packet.bomb,.packet.wild,.packet[data-label="主"]{--ink:#ffce73}
+.packet.single[data-label="单张"]:has(>:only-child):before{content:"单"}
+#hand .packet .card{flex:1;border-radius:6px;font-size:clamp(17px,2.2vw,23px);padding:5px 0;background-image:linear-gradient(#fff6,transparent)}
+#hand .twin{box-shadow:inset 0 -3px #38bba4}
+#hand .packet .picked,#hand .packet .preview{transform:translateY(-2px);outline:2px solid #4ef8cf;outline-offset:-1px;background:#a8ffe4;box-shadow:0 4px #23a58c}
+#notice button,#bar button{padding:2px 9px;font-size:inherit}
+#field .play .card:disabled{opacity:1}
+@media(max-width:720px),(max-height:600px){
+ #rack{padding:5px;border-radius:12px}
+ #tools button{padding:5px 8px;font-size:13px}
+ #tools .shortcuts{padding-left:0;gap:4px}
+ .rackRow{gap:4px}
+ #hand .packet .card{padding:3px 0;font-size:16px}
+ #hand{gap:3px}
+ .packet{padding-top:17px}
+ #table{gap:5px}
+}
+@media(max-height:670px) and (orientation:portrait),(max-height:600px) and (orientation:landscape){
+ #hand .packet .card{font-size:15px;padding:1px 0}
+ #tools{margin-bottom:1px}
+ #tools button{font-size:12px;padding:4px 7px}
+ .packet{padding-top:15px}
+ .packet:before{font-size:11px;line-height:14px}
+ #rack{padding:3px 5px}
+ #table{gap:3px 6px}
+}
+@media(max-height:350px) and (orientation:landscape){
+ #hand .packet .card{font-size:12px;height:22px}
+ #controls button{padding-inline:5px}
+}
+@media(orientation:portrait) and (min-height:700px){
+ #rack{padding:8px 6px}
+ #tools button{padding:8px 9px}
+ #hand{gap:7px}
+ #hand .packet .card{font-size:clamp(17px,4.8vw,22px);padding:6px 0;gap:3px}
+ .packet{padding-top:22px}
+ .packet:before{font-size:13px;line-height:17px}
+ #hand .packet .picked,#hand .packet .preview{transform:translateY(-4px)}
+ #controls button{padding:9px clamp(9px,3vw,16px)}
+}
+@media(max-width:370px){
+ #controls{gap:4px}
+ #controls button{padding-inline:8px}
+}
 </style>
 <header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span>升级</span>规则</button></nav></header>
 <main id="hall">
@@ -193,10 +249,11 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
 </div>
 <small>单机可离线游玩 · 好友房可用机器人补位</small>
 </main>
-<main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><div id="hand"></div></main>
+<main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><section id="rack" aria-label="我的手牌"><div id="tools"></div><div id="hand"></div></section></main>
 <dialog id="modal"></dialog>
 <script src="guandan.js"></script>
 <script src="shengji.js"></script>
 <script defer src="peerjs.min.js"></script>
+<script src="rack.js"></script>
 <script src="games.js"></script>
 </html>
