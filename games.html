@@ -6,7 +6,10 @@
 <link rel="icon" href="ddz-192.png">
 <link rel="manifest" href="doudizhu.webmanifest">
 <link rel="apple-touch-icon" href="ddz-180.png">
-<title>闲庭牌社 · 游戏大厅</title>
+<meta name="application-name" content="闲庭牌社">
+<meta name="apple-mobile-web-app-title" content="闲庭牌社">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>闲庭牌社</title>
 <style>
 *{box-sizing:border-box}
 :root{color:#fff5da;font:16px "PingFang SC","Microsoft Yahei",sans-serif;--gold:#ffdc94}
@@ -22,10 +25,10 @@ button:hover,a:hover{filter:brightness(1.12)}
 button:disabled{opacity:.48;cursor:default}
 .primary{background:linear-gradient(#ffe3a6,#f3b34b);color:#442808;box-shadow:0 3px #ad6d25;font-weight:700;border:1px solid #ffe2a6}
 [hidden]{display:none!important}
-#hall{margin:auto;max-width:910px;min-height:calc(100dvh - 62px);display:grid;align-content:center;gap:clamp(18px,5vh,58px);padding:24px}
+#hall{margin:auto;max-width:1130px;min-height:calc(100dvh - 62px);display:grid;align-content:center;gap:clamp(18px,5vh,58px);padding:24px}
 h1{text-align:center;font-size:clamp(28px,4vw,42px);letter-spacing:.2em}
 h1:before,h1:after{content:"✦";color:var(--gold);font-size:.55em;vertical-align:middle;margin:0 18px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .tile{display:grid;justify-items:center;position:relative;overflow:hidden;border-radius:26px;background:radial-gradient(circle at 50% 22%,#c45339,transparent 60%),#772f28;box-shadow:0 16px 30px #00181266,inset 0 0 0 6px #0002;outline:1px solid #ffd28b88;outline-offset:-7px;padding:32px 20px}
 .tile+ .tile{background:radial-gradient(circle at 50% 22%,#39839d,transparent 60%),#164156}
 .tile h2{font-size:34px}
@@ -122,6 +125,51 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
  #brand{font-size:13px}
 }
 @media(max-height:350px){#fx,#music{width:29px;height:29px}}
+.tile:nth-child(3){background:radial-gradient(circle at 50% 22%,#9662af,transparent 65%),#482c62}
+#hall{height:auto;min-height:calc(100dvh - 62px)}
+.launch>*{white-space:nowrap;padding-inline:clamp(8px,1.7vw,20px)}
+#table.gd .play .card{width:clamp(20px,3vw,32px);margin-inline:-1px}
+.card.wild{background:#ffce70;box-shadow:inset 0 0 0 2px #d98828}
+#table.gd #hand{grid-template-columns:repeat(14,minmax(0,1fr))}
+#table.gd .play{color:var(--gold);font-size:13px}
+#table.gd #field:before{display:none}
+#rules{white-space:nowrap}
+@media(max-width:760px) and (orientation:portrait){
+ #hall{padding:12px;gap:clamp(8px,2vh,20px);min-height:calc(100dvh - 48px)}
+ .tiles{grid-template-columns:1fr;gap:12px;width:min(100%,480px);margin:auto}
+ .tile{padding:16px 10px;grid-template-columns:35% 65%;min-height:clamp(132px,22dvh,198px);align-content:center}
+ .tile .fan{display:block;grid-row:1/4;margin:-15px 0;transform:scale(.54)}
+ .tile h2{font-size:25px}
+ .tile p{font-size:13px;margin:5px 0 10px}
+ .tile .launch{grid-column:2;gap:7px}
+ .launch>*{padding:8px 12px}
+ #table.gd #hand{grid-template-columns:repeat(9,1fr)}
+}
+@media(max-width:360px){
+ .tile .fan{transform:scale(.42)}
+ .launch>*{padding-inline:8px;font-size:13px}
+}
+@media(orientation:landscape) and (max-width:900px){
+ .tiles{gap:8px}
+ .tile{padding-inline:4px}
+ .launch{gap:4px}
+ .launch>*{padding-inline:7px;font-size:13px}
+}
+@media(orientation:landscape) and (max-width:680px){
+ .tile .fan{display:none}
+ .launch{flex-direction:column}
+ .launch>*{padding:6px 12px}
+ .tile p{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #hall{min-height:calc(100dvh - 48px)}
+ #table.gd .play .card{width:20px;font-size:12px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #hall{min-height:calc(100dvh - 36px)}
+ .tile .launch{flex-direction:row}
+ .launch>*{font-size:12px;padding:6px 3px}
+}
 </style>
 <header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span>升级</span>规则</button></nav></header>
 <main id="hall">
@@ -137,11 +185,17 @@ nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px
  <h2>升级</h2><p>四人组队 · 双副拖拉机</p>
  <div class="launch"><button class="primary" id="solo">单机游戏</button><button id="online">好友对战</button></div>
 </article>
+<article class="tile">
+ <div class="fan" aria-hidden="true"><i data-suit="♠">A</i><i data-suit="♣">A</i><i class="red" data-suit="♥">2</i></div>
+ <h2>掼蛋</h2><p>四人组队 · 红心配牌</p>
+ <div class="launch"><button class="primary" id="gdSolo">单机游戏</button><button id="gdOnline">好友对战</button></div>
+</article>
 </div>
 <small>单机可离线游玩 · 好友房可用机器人补位</small>
 </main>
 <main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><div id="hand"></div></main>
 <dialog id="modal"></dialog>
+<script src="guandan.js"></script>
 <script src="shengji.js"></script>
 <script defer src="peerjs.min.js"></script>
 <script src="games.js"></script>

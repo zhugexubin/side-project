@@ -1,5 +1,6 @@
 'use strict'
-const S=Shengji, $=id=>document.getElementById(id)
+let S=Shengji
+const $=id=>document.getElementById(id)
 const modal=$('modal')
 const turnMs=30000
 let deadline
@@ -58,7 +59,7 @@ const sound=(()=>{
     tone.stop(at+length)
   }
   function event(g){
-    if(g.phase==='trump'){
+    if(g.phase==='trump' || (g.order && g.number===1 && !g.trick.length)){
       mix()
       for(let i=0;i<7;i++) note(650+i*50,i*.055,.085,.06,105)
     }else if(g.phase==='bury'){
@@ -127,11 +128,108 @@ function exit(message){
   modal.close()
   $('previous').hidden=$('table').hidden=$('back').hidden=true
   $('hall').hidden=false
+  selectGame(Shengji)
   $('brand').textContent='♠ 闲庭牌社'
   if(message) dialog('好友房',message,[button('返回大厅',()=>modal.close())])
 }
 $('back').onclick=()=>dialog('离开本局？',room?.host?'房主离开将解散房间。':'本局进度不会保存。',[button('继续',()=>modal.close()),button('离开',()=>exit(),true)])
-$('rules').onclick=()=>dialog('升级 · 双副拖拉机',
+function gameName(){return S===Guandan?'掼蛋':'升级'}
+function selectGame(engine){
+  S=engine
+  $('table').classList.toggle('gd',S===Guandan)
+  $('rules').querySelector('span').textContent=gameName()
+}
+function gdRules(){
+  dialog('掼蛋 · 红心配牌','两副牌，每人 27 张，对家组队。从 2 打到 A。大王 ＞ 小王 ＞ 级牌 ＞ A 到 2。金色是级牌，红心级牌可配普通牌，不能配王。点 ↻ 切换可出的牌型。',[
+    paragraph('可出单张、对子、三张、三带二、五张顺子、三连对、钢板（连续两组三张）。连牌按原点数，A 可接 2 或 K。同型比大小，首家出完无人压时由对家接风。'),
+    paragraph('四王炸最大，其次为六张及以上炸弹、同花顺、五炸、四炸。炸弹先比张数，再比点数。'),
+    paragraph('头游和对家包揽前二为双下，升 3 级。对家第三升 2 级，末游升 1 级。打 A 时本队拿头游且对家不垫底即通关。'),
+    paragraph('下局自动进贡最大非配牌、还最小牌。双下时两家进贡，较大牌给头游，最大进贡方先出。进贡方共持两张大王则抗贡，头游先出。每回合 30 秒，超时自动代打。'),
+    button('知道了',()=>modal.close(),true)])
+}
+const places=['头游','二游','三游','末游']
+function place(g,index){return g.up===3 && index>=2?'双下':places[index]}
+function describe(move){
+  if(!move.cards.length) return '不要'
+  return move.type+(move.type==='四王炸'?'':' · '+Guandan.ranks[move.point])
+}
+function gdHistory(){
+  const {trick,winner}=state.previous
+  const rows=trick.map(move=>{
+    const row=paragraph(nameOf(move.seat)+' · '+describe(move))
+    row.className='play'
+    row.append(...move.cards.map(card))
+    return row
+  })
+  dialog('上一轮',nameOf(winner)+' 拿到牌权', [...rows,button('返回',()=>modal.close(),true)])
+}
+function gdTable(g,active){
+  const controls=$('controls'),notice=$('notice')
+  if(ended(g)){
+    notice.textContent=(g.next%2===me%2?'我方':'对方')+(g.phase==='won'?'通关':g.up===3?'双下 · 升 3 级':'获胜 · 升 '+g.up+' 级')
+    $('hand').replaceChildren()
+    controls.append(button('剩牌',()=>{
+      const rows=g.order.map((seat,index)=>{
+        const row=paragraph(place(g,index)+' · '+nameOf(seat)+(g.remaining[seat].length?'':' · 已出完'))
+        row.className='play'
+        row.append(...g.remaining[seat].map(card))
+        return row
+      })
+      dialog('本局名次','按出完手牌的顺序排列', [...rows,button('返回',()=>modal.close())])
+    }))
+    return
+  }
+  const prompt=g.phase==='pause'?nameOf(g.turn)+(g.last.seat===g.turn?' 领出':' 接风'):
+    (active?'请出牌':nameOf(g.turn)+' 正在出牌')+(g.last?' · '+nameOf(g.last.seat)+' '+describe(g.last):' · 自由领出')
+  notice.textContent=prompt
+  let variants=[],index=0,hint=0
+  const hints=active?S.hints(g):[]
+  const submit=button('出牌',()=>send({cards:picked,choice:index}),true)
+  function mark(){
+    Array.from($('hand').children).forEach((el,i)=>{
+      const selected=picked.includes(g.hand[i])
+      el.classList.toggle('picked',selected)
+      el.setAttribute('aria-pressed',selected)
+    })
+    index=0
+    variants=S.choices(g,picked)
+    submit.disabled=!variants.length
+    if(variants.length>1){
+      const swap=button(describe(variants[0])+' ↻',()=>{
+        index=(index+1)%variants.length
+        swap.textContent=describe(variants[index])+' ↻'
+      })
+      notice.replaceChildren(swap)
+    }else notice.textContent=variants.length?describe(variants[0]):picked.length?'牌型无效或压不过上家':prompt
+  }
+  for(const id of g.hand){
+    const el=card(id)
+    el.disabled=!active
+    el.onclick=()=>{
+      sound.note(picked.includes(id)?440:740,0,.09)
+      picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
+      mark()
+    }
+    $('hand').append(el)
+  }
+  if(active){
+    if(g.last) controls.append(button('不要',()=>send([])))
+    const tip=button('提示',()=>{picked=hints[hint++%hints.length].cards;mark()})
+    tip.disabled=!hints.length
+    controls.append(tip,button('重选',()=>{picked=[];mark()}),submit)
+    mark()
+    if(!hints.length) notice.textContent='没有更大的牌'
+  }
+}
+
+$('rules').onclick=()=>{
+  if(state) return S===Guandan?gdRules():sjRules()
+  dialog('玩法规则','选择游戏查看规则。',[
+    button('斗地主',()=>dialog('斗地主','三人对战，叫分最高者成为地主并获得三张底牌。地主先出，另外两人合作。任意一人出完牌，所在一方获胜。',[
+      paragraph('跟牌需同牌型且更大。炸弹可压普通牌，双王最大。连续两家不要后，可自由领出。'),button('知道了',()=>modal.close(),true)])),
+    button('升级',sjRules),button('掼蛋',gdRules),button('返回',()=>modal.close())])
+}
+const sjRules=()=>dialog('升级 · 双副拖拉机',
  '四人对家组队，从 2 打到 A。♟ 代表机器人。庄家选主，拿底后扣 8 张。金色为主牌，大王 ＞ 小王 ＞ 主级牌 ＞ 副级牌 ＞ 主花色普通牌。同大小先出者胜。',
  [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
  paragraph('5 计 5 分，10 和 K 各计 10 分。闲家赢末墩，底分按单张、对子、拖拉机分别乘 2、4、8。闲家得 0、1–39、40–79 分，庄家队分别升 3、2、1 级，对家接庄。满 80 分换下家坐庄，每多 40 分闲家升一级。升过 A 获胜。'),
@@ -142,6 +240,7 @@ function paragraph(text){
   return p
 }
 $('previous').onclick=()=>{
+  if(S===Guandan) return gdHistory()
   const {trick,winner,gain}=state.previous
   const rows=trick.map(({seat,cards})=>{
     const row=paragraph(nameOf(seat)+(winner===seat?' ★ ':'　'))
@@ -155,6 +254,10 @@ function card(id){
   const el=document.createElement('button')
   const f=S.face(id)
   el.className='card'+(f%2?' red':'')+(S.group(state,id)===4?' trump':'')
+  if(S===Guandan && S.wild(state,id)){
+    el.classList.add('wild')
+    el.title='红心配牌'
+  }
   for(const label of f>=52?[f===52?'小':'大','王']:[S.ranks[S.rank(id)],S.suits[S.suit(id)]]){
     const span=document.createElement('span')
     span.textContent=label
@@ -187,22 +290,36 @@ function display(){
   picked=[]
   $('hall').hidden=true
   $('table').hidden=$('back').hidden=false
-  $('brand').textContent=room?'升级 · '+room.code:'♠ 升级'
+  const gd=S===Guandan
+  $('brand').textContent=room?gameName()+' · '+room.code:'♠ '+gameName()
   const mine=me%2
-  $('bar').textContent='我方 '+(S.ranks[g.levels[mine]]||'通关')+' · 对方 '+(S.ranks[g.levels[1-mine]]||'通关')+' ｜ 主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' ｜ 闲家 '+g.score+' 分'
+  $('bar').textContent='我方 '+(S.ranks[g.levels[mine]]||'通关')+' · 对方 '+(S.ranks[g.levels[1-mine]]||'通关')+(gd?' ｜ 打 '+S.ranks[g.level]+' · ♥'+S.ranks[g.level]+' 配': ' ｜ 主 '+(S.suits[g.trump]||'待定')+S.ranks[g.level]+' ｜ 闲家 '+g.score+' 分')
+  if(gd && (g.tribute.length || g.resisted)){
+    $('bar').append(button(g.resisted?'抗贡':'贡牌',()=>{
+      const rows=g.tribute.map(t=>{
+        const row=paragraph(nameOf(t.i)+' 进贡 ')
+        row.append(card(t.gift),'　'+nameOf(t.receiver)+' 还牌 ',card(t.back))
+        return row
+      })
+      dialog('进贡记录',g.resisted?'进贡方持两张大王，抗贡。':'本局已自动交换贡牌。',[...rows,button('知道了',()=>modal.close())])
+    }))
+  }
   const field=$('field')
   field.replaceChildren()
-  field.dataset.round=ended(g)?'本局结束':'第 '+g.number+' 墩'
+  field.dataset.round=ended(g)?'本局结束':'第 '+g.number+(gd?' 轮':' 墩')
+  $('previous').textContent=gd?'上轮':'上墩'
   $('previous').hidden=!g.previous
   g.sizes.forEach((n,i)=>{
     const seat=document.createElement('div')
     seat.className='seat s'+relative(i)+(i===g.turn?' active':'')
     const label=document.createElement('b')
     label.textContent=nameOf(i)+(i===g.dealer?' · 庄':'')+(bots.includes(i)?' ♟':'')+' · '+n+'张'
+    if(gd && g.order.includes(i)) label.textContent=nameOf(i)+' · '+place(g,g.order.indexOf(i))
     if(i===g.turn && !ended(g) && g.phase!=='pause') countdown(label)
     const row=document.createElement('div')
     row.className='play'
-    const play=g.trick.find(t=>t.seat===i)
+    const play=g.trick.findLast(t=>t.seat===i)
+    if(play && !play.cards.length) row.textContent='不要'
     if(play) row.append(...play.cards.map(card))
     seat.append(label,row)
     field.append(seat)
@@ -212,14 +329,22 @@ function display(){
   $('hand').replaceChildren()
   const active=g.turn===me && !ended(g) && g.phase!=='pause'
   if(ended(g)){
-    const won=g.next%2===mine
-    notice.textContent=(won?'我方':'对方')+(g.phase==='won'?'通关':'接庄')+' · 升 '+g.up+' 级 · 扣底 +'+g.bonus+' 分 · 底牌如下'
-    $('hand').append(...g.bottom.map(card))
-    if(guest()) controls.textContent='等待房主继续'
+    if(gd) gdTable(g,false)
+    else {
+      const won=g.next%2===mine
+      notice.textContent=(won?'我方':'对方')+(g.phase==='won'?'通关':'接庄')+' · 升 '+g.up+' 级 · 扣底 +'+g.bonus+' 分 · 底牌如下'
+      $('hand').append(...g.bottom.map(card))
+    }
+    if(guest()) controls.append('等待房主继续')
     else controls.append(button(g.phase==='won'?'重新比赛':'下一局',()=>start(g.phase==='done'?game:null),true))
     controls.append(button('回大厅',()=>exit()))
     return
   }
+  if(gd) gdTable(g,active)
+  else shengjiTable(g,active,controls,notice)
+  if(!room) controls.append(button(auto?'取消托管':'托管',()=>{auto=!auto;display();schedule()}))
+}
+function shengjiTable(g,active,controls,notice){
   const task={trump:'选择主花色',bury:'扣底 8 张',play:g.trick.length?'跟 '+g.trick[0].cards.length+' 张':'领出'}[g.phase]
   notice.textContent=g.phase==='pause'?nameOf(g.turn)+' 赢得本墩 · '+g.gain+' 分':(active?'请':nameOf(g.turn)+' 正在')+task
   const local={...g,hands:{[me]:g.hand}}
@@ -254,9 +379,7 @@ function display(){
   }else if(active){
     for(let i=0;i<4;i++) controls.append(button(S.suits[i],()=>send(i),i===hint()))
   }
-  if(!room){
-    controls.append(button(auto?'取消托管':'托管',()=>{auto=!auto;display();schedule()}))
-  }
+
 }
 function start(previous){
   modal.close()
@@ -265,7 +388,8 @@ function start(previous){
   game=S.deal(previous)
   update()
 }
-$('solo').onclick=()=>start()
+$('solo').onclick=()=>{selectGame(Shengji);start()}
+$('gdSolo').onclick=()=>{selectGame(Guandan);start()}
 function send(action){
   if(guest()){
     if(room.link.open) room.link.send({action,revision})
@@ -297,12 +421,16 @@ function update(){
   schedule()
 }
 modal.oncancel=e=>{if(room&&!state){e.preventDefault();exit()}}
-$('online').onclick=()=>{
+$('online').onclick=()=>openRoom(Shengji)
+$('gdOnline').onclick=()=>openRoom(Guandan)
+function openRoom(engine){
+  selectGame(engine)
+  modal.addEventListener('close',()=>{if(!room && !state) selectGame(Shengji)},{once:true})
   const input=document.createElement('input')
-  input.placeholder='8 位升级房间号'
+  input.placeholder='8 位'+gameName()+'房间号'
   input.inputMode='numeric'
   input.maxLength=8
-  dialog('升级 · 好友房','2–4 人开局，首位好友坐对家。空位由机器人补齐。房主请保持页面在前台。',[button('创建房间',()=>connect(true),true),paragraph('已有房间号'),input,button('加入',()=>{
+  dialog(gameName()+' · 好友房','2–4 人开局，首位好友坐对家。空位由机器人补齐。房主请保持页面在前台。',[button('创建房间',()=>connect(true),true),paragraph('已有房间号'),input,button('加入',()=>{
     if(/^\d{8}$/.test(input.value)) connect(false,input.value)
     else {input.value='';input.focus()}
   }),paragraph('仅与信任的朋友分享房号。通过 PeerJS 公共服务建立连接，对方可能看到你的网络地址。'),button('返回',()=>modal.close())])
@@ -315,7 +443,7 @@ function waiting(){
 }
 function connect(host,code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)){
   sound.unlock()
-  const id='xt-sj-v1-'+code
+  const id=(S===Guandan?'xt-gd-v1-':'xt-sj-v1-')+code
   let peer
   try{peer=new Peer(host?id:undefined)}
   catch{return exit('请联网并使用支持 WebRTC 的浏览器。')}

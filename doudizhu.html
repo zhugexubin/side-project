@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b2521">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="闲庭斗地主">
+<meta name="apple-mobile-web-app-title" content="闲庭牌社">
 <script>
 if(location.protocol!=='file:'){
   for(const [rel,href] of [['apple-touch-icon','ddz-180.png'],['icon','ddz-192.png'],['manifest','doudizhu.webmanifest']]){
@@ -17,7 +17,7 @@ if(location.protocol!=='file:'){
   }
 }
 </script>
-<title>闲庭斗地主 · 单机版</title>
+<title>闲庭牌社 · 斗地主</title>
 <style>
 *{box-sizing:border-box}
 :root{--gold:#f5d391;--ink:#102a26;--cream:#fff9e9}
@@ -489,7 +489,7 @@ main.settled{display:flex;flex-direction:column;align-items:center;justify-conte
 </head>
 <body class="lobby">
 <header>
-<div class="row"><span class="logo">♠</span><a href="games.html" style="color:var(--gold);text-decoration:none"><h1>‹ 大厅</h1></a><span class="version">闲庭斗地主</span></div>
+<div class="row"><span class="logo">♠</span><a href="games.html" style="color:var(--gold);text-decoration:none"><h1>‹ 大厅</h1></a><span class="version">闲庭牌社</span></div>
 <nav>
 <button id="install" aria-label="添加到手机桌面"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>安装<span>到桌面</span></button>
 <button id="music" aria-label="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 17V6L21 3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18"/></svg><span>音乐</span></button>
@@ -1829,7 +1829,7 @@ function showWelcome(){
   clearChat()
   silence()
   game=null
-  document.querySelector('.version').textContent='闲庭斗地主'
+  document.querySelector('.version').textContent='闲庭牌社'
   document.body.classList.add('lobby')
   selectPortrait(record.avatar)
 }
