@@ -454,6 +454,37 @@ dialog{max-height:92dvh;overflow:auto}
 #code{width:55%;padding:10px 4px;border-radius:8px;font-size:16px;text-align:center}
 #modal #joinRoom{min-width:65px}
 #tools [hidden]{display:none}
+
+#remaining{display:none}
+main.settled>:not(#remaining,#grain,.center){display:none}
+main.settled:before,main.settled:after{bottom:8px}
+main.settled{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:3vh 4vw}
+.settled #remaining{display:grid;gap:1.5vh;width:min(780px,100%);overflow:auto}
+.settled .center{position:static;transform:none;height:auto;flex-direction:column;gap:6px}
+.settled #actions{margin:6px 0 0;justify-content:center}
+.settled .review{display:flex;gap:14px;align-items:center;background:#052e29aa;padding:16px;border-radius:18px;border:1px solid #ffdfa038;font-size:16px}
+.settled .review b{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:90px}
+.settled .review svg{width:48px;height:48px;border-radius:50%}
+.settled .review div{margin:0;gap:5px}
+.settled .review span{font-size:18px;line-height:40px;padding:0 6px}
+.review small{white-space:nowrap;color:#cce3d9;font-weight:400}
+@media(max-width:600px),(max-height:550px){
+ .settled .review{padding:9px;gap:8px;font-size:14px}
+ .settled .review b{min-width:66px;gap:2px}
+ .settled .review svg{width:35px;height:35px}
+ .settled .review div{gap:3px}
+ .settled .review span{font-size:14px;line-height:27px;padding:0 3px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ main.settled{gap:1vh;padding:2vh 4vw}
+ .settled #remaining{gap:1vh}
+ .settled .center{flex-direction:row;justify-content:center;gap:14px}
+ .settled #actions{margin:0}
+ .settled .review{padding:1vh 8px}
+ .settled .review b{flex-direction:row;gap:5px;min-width:124px;white-space:nowrap}
+ .settled .review svg{width:10vh;height:10vh}
+ .settled .review span{line-height:clamp(17px,7vh,30px)}
+}
 </style>
 </head>
 <body class="lobby">
@@ -487,6 +518,7 @@ dialog{max-height:92dvh;overflow:auto}
 <div class="seat bot" id="seat1"></div><div class="seat bot" id="seat2"></div>
 <div class="mark" id="mark">♠ ♥ ♣ ♦</div>
 <div class="played" id="played"></div>
+<section id="remaining" aria-label="各家未出手牌"></section>
 <div class="center">
   <div class="turn-info">
     <span id="clock" role="timer" hidden></span>
@@ -1025,14 +1057,14 @@ function finish(){
   record.games++
   if(won) record.wins++
   save()
-  render(names[g.turn]+' 出完了牌')
+  render('本局剩牌 · '+(delta>0?'+':'')+delta+' 分')
   $('modal').close()
   popup(won?'本局胜利':'本局失利',`<h2>${delta>0?'+':''}${delta} 分</h2>
     <p>${landWon?'地主':'农民'}获胜 · 你的身份是${factor===2?'地主':'农民'}<br>
     底分 ${g.bid} × 倍数 ${g.mult} × 身份系数 ${factor} = ${Math.abs(delta)} 分<br>
     炸弹及王炸 ${g.bombs} 次${g.spring?' · '+g.spring+' ×2':''}</p>
     <p>累计积分 ${record.points}　${record.wins} 胜 ${record.games-record.wins} 负</p>
-    ${review(g)}`,guest()?'等待房主再开':'再来一局',()=>{if(!guest()) deal()},'查看牌桌')
+    <h3>未出的手牌</h3>${review(g)}`,guest()?'等待房主再开':'再来一局',()=>{if(!guest()) deal()},'查看剩牌')
 }
 function bidStrength(hand,level,wild){
   const strength=hand.reduce((sum,id)=>sum+Math.max(0,rank(id)-10),0)
@@ -1619,6 +1651,9 @@ function layout(){
 }
 function render(message){
   const g=game
+  const done=g.phase==='done'
+  document.querySelector('main').classList.toggle('settled',done)
+  $('remaining').innerHTML=done?review(g,true):''
   selectedMove=null
   refreshAuto()
   $('kittyLabel').textContent=g.wild>=0?'癞子 '+ranks[g.wild]:'底牌'
@@ -1787,6 +1822,8 @@ function selectPortrait(id){
   }
 }
 function showWelcome(){
+  document.querySelector('main').classList.remove('settled')
+  $('remaining').replaceChildren()
   clearTimeout(timer)
   search=null
   clearChat()
@@ -2005,10 +2042,18 @@ function roomClock(){
   }
   timer=setTimeout(roomClock,Math.min(1000,left))
 }
-function review(g){
-  const row=(title,ids)=>`<div class="review"><b>${title}</b><div>${ids.length?ids.map(id=>
-    `<span class="${rank(id)===g.wild?'gold':id%2?'ruby':''}">${label(id)}</span>`).join(''):'已出完'}</div></div>`
-  return row('地主底牌',g.kitty)+g.hands.map((h,i)=>row(names[i]+' · '+(i===g.land?'地主':'农民')+' · '+h.length+' 张',h)).join('')
+function review(g,table=false){
+  return g.hands.map((hand,i)=>{
+    const role=i===g.land?'地主':'农民'
+    const title=table
+      ? avatar([record.avatar,'cat','dog'][i])+names[i]+'<small>'+role+' · '+hand.length+'张</small>'
+      : names[i]+' · '+role+' · '+hand.length+' 张'
+    const cards=hand.map(id=>{
+      const wild=rank(id)===g.wild
+      return `<span data-card="${id}" class="${wild?'gold':id%2?'ruby':''}" aria-label="${label(id)}${wild?' 癞子':''}">${label(id)}</span>`
+    }).join('')
+    return `<div class="review"><b>${title}</b><div>${cards||'已出完'}</div></div>`
+  }).join('')
 }
 
 window.addEventListener('resize',()=>{if(game) layout()})
