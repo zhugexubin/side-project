@@ -102,8 +102,28 @@ input{border:0;border-radius:10px;padding:11px;width:54%;text-align:center}
  #controls{gap:3px}#controls button{font-size:12px;padding:4px 7px}
  #bar,#notice{font-size:12px}#field:before{display:none}
 }
+#music,#fx{padding:0;width:35px;height:35px;display:grid;place-items:center;font-size:20px;position:relative}
+#fx svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none}
+nav [aria-pressed=false]{color:#9ab4ae}
+nav [aria-pressed=false]:after{content:"";position:absolute;width:65%;height:2px;background:currentColor;transform:rotate(-45deg)}
+.turnClock{display:inline-block;font:bold 13px/1.45 sans-serif;font-variant-numeric:tabular-nums;margin-left:6px;padding:0 5px;background:#143f34;color:#fff3ce;border-radius:12px}
+.turnClock.urgent{background:#b52d20;color:white}
+@media(max-width:540px){
+ header,nav{gap:4px}
+ header button{padding:7px;font-size:13px}
+ #music,#fx{width:30px;height:30px}
+ #brand{font-size:15px;letter-spacing:0}
+ #rules span{display:none}
+ .seat b{font-size:12px;padding-inline:5px}
+ .turnClock{font-size:12px;margin-left:3px}
+}
+@media(max-width:370px){
+ header button{padding-inline:4px}
+ #brand{font-size:13px}
+}
+@media(max-height:350px){#fx,#music{width:29px;height:29px}}
 </style>
-<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="previous" hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules">升级规则</button></nav></header>
+<header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span>升级</span>规则</button></nav></header>
 <main id="hall">
 <h1>游戏大厅</h1>
 <div class="tiles">

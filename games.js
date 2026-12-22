@@ -1,11 +1,104 @@
 'use strict'
 const S=Shengji, $=id=>document.getElementById(id)
 const modal=$('modal')
+const turnMs=30000
+let deadline
 let room,game,state,me=0,revision=0,timer,clock,auto=false,picked=[],bots=[]
 const guest=()=>room && !room.host
 const relative=i=>(i-me+4)%4
 const nameOf=i=>['我','左家','对家','右家'][relative(i)]
 const ended=g=>['done','won'].includes(g.phase)
+// Reuse the original instrumental track. Decode once so offline playback
+// doesn't depend on browser support for cached media range requests.
+const sound=(()=>{
+  let ctx,music,fx,track,loading
+  const enabled={music:true,fx:true}
+  const labels={music:'背景音乐',fx:'游戏音效'}
+  function mix(){
+    if(!ctx) return
+    const playing=state && !document.hidden
+    music.gain.setTargetAtTime(playing && enabled.music ? .24 : 0,ctx.currentTime,.06)
+    fx.gain.setTargetAtTime(playing && enabled.fx?1:0,ctx.currentTime,.01)
+    if(!playing || !enabled.music || loading || track) return
+    loading=true
+    fetch('./xianting.mp3').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
+      track=ctx.createBufferSource()
+      track.buffer=buffer
+      track.loop=true
+      track.connect(music)
+      track.start()
+    }).catch(()=>{loading=false})
+  }
+  function unlock(){
+    const Audio=window.AudioContext||window.webkitAudioContext
+    if(!Audio) return
+    if(!ctx){
+      ctx=new Audio()
+      music=ctx.createGain()
+      fx=ctx.createGain()
+      music.gain.value=0
+      music.connect(ctx.destination)
+      fx.connect(ctx.destination)
+      mix()
+    }
+    if(ctx.state!=='running') ctx.resume().catch(()=>{})
+  }
+  function note(hz,offset,length,volume=.065,end=hz){
+    if(!ctx || !enabled.fx || document.hidden) return
+    const at=ctx.currentTime+offset
+    const tone=ctx.createOscillator(), env=ctx.createGain()
+    tone.type='triangle'
+    tone.frequency.setValueAtTime(hz,at)
+    tone.frequency.exponentialRampToValueAtTime(end,at+length)
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(volume,at+.005)
+    env.gain.exponentialRampToValueAtTime(.0001,at+length)
+    tone.connect(env).connect(fx)
+    tone.start(at)
+    tone.stop(at+length)
+  }
+  function event(g){
+    if(g.phase==='trump'){
+      mix()
+      for(let i=0;i<7;i++) note(650+i*50,i*.055,.085,.06,105)
+    }else if(g.phase==='bury'){
+      note(523,0,.3)
+      note(784,.09,.35)
+    }else if(ended(g)){
+      const tune=g.next%2===me%2?[523,659,784,1047]:[494,440,330]
+      tune.forEach((hz,i)=>note(hz,i*.15,.56,.09))
+    }else if(g.trick.length){
+      const n=Math.min(4,g.trick.at(-1).cards.length)
+      for(let i=0;i<n;i++) note(440+i*120,i*.04,.12,.105,70)
+      if(g.phase==='pause'){
+        note(g.turn%2===me%2?880:392,.24,.35)
+        if(g.gain) note(1175,.32,.28,.04)
+      }
+    }else if(g.turn===me) note(660,0,.22)
+  }
+  for(const key of Object.keys(enabled)){
+    const el=$(key)
+    try{enabled[key]=localStorage.getItem('sj.'+key)!=='off'}catch{}
+    function refresh(){
+      el.setAttribute('aria-pressed',enabled[key])
+      el.title=(enabled[key]?'关闭':'开启')+labels[key]
+      el.setAttribute('aria-label',el.title)
+    }
+    refresh()
+    el.onclick=()=>{
+      unlock()
+      enabled[key]=!enabled[key]
+      try{localStorage.setItem('sj.'+key,enabled[key]?'on':'off')}catch{}
+      refresh()
+      mix()
+      if(key==='fx') note(784,0,.22)
+    }
+  }
+  document.addEventListener('visibilitychange',mix)
+  document.addEventListener('click',()=>{if(state) unlock()},true)
+  return {unlock,mix,event,note}
+})()
+
 function button(text,fn,primary=false){
   const el=document.createElement('button')
   el.textContent=text
@@ -24,6 +117,7 @@ function dialog(title,message,actions){
 function exit(message){
   const old=room
   room=game=state=null
+  sound.mix()
   me=revision=0
   auto=false
   clearTimeout(timer)
@@ -41,7 +135,7 @@ $('rules').onclick=()=>dialog('升级 · 双副拖拉机',
  '四人对家组队，从 2 打到 A。♟ 代表机器人。庄家选主，拿底后扣 8 张。金色为主牌，大王 ＞ 小王 ＞ 主级牌 ＞ 副级牌 ＞ 主花色普通牌。同大小先出者胜。',
  [paragraph('可领单张、同花同点对子或连续对子（跳过级牌），本版不甩牌。跟足首家花色，有拖拉机先跟最长可跟的连对，再跟足对子。缺门可用同牌型主牌毙牌。'),
  paragraph('5 计 5 分，10 和 K 各计 10 分。闲家赢末墩，底分按单张、对子、拖拉机分别乘 2、4、8。闲家得 0、1–39、40–79 分，庄家队分别升 3、2、1 级，对家接庄。满 80 分换下家坐庄，每多 40 分闲家升一级。升过 A 获胜。'),
- paragraph('好友房每回合 30 秒，超时自动操作。查看规则时仍计时。'),button('知道了',()=>modal.close(),true)])
+ paragraph('选主、扣底和每次出牌各限 30 秒。超时仅代打本回合，查看规则时继续计时。单机托管会在下一局自动关闭。'),button('知道了',()=>modal.close(),true)])
 function paragraph(text){
   const p=document.createElement('p')
   p.textContent=text
@@ -69,6 +163,24 @@ function card(id){
   el.disabled=true
   return el
 }
+function countdown(label){
+  const time=document.createElement('span')
+  time.className='turnClock'
+  time.setAttribute('role','timer')
+  label.append(time)
+  let previous
+  function tick(){
+    const seconds=Math.max(0,Math.ceil((deadline-performance.now())/1000))
+    if(seconds===previous) return
+    previous=seconds
+    time.textContent=seconds+'秒'
+    time.classList.toggle('urgent',seconds<=5)
+    if(seconds>0 && seconds<=5 && state.turn===me && !auto) sound.note(seconds===1?1047:784,0,.12)
+    if(!seconds) clearInterval(clock)
+  }
+  clock=setInterval(tick,150)
+  tick()
+}
 function display(){
   const g=state
   clearInterval(clock)
@@ -87,6 +199,7 @@ function display(){
     seat.className='seat s'+relative(i)+(i===g.turn?' active':'')
     const label=document.createElement('b')
     label.textContent=nameOf(i)+(i===g.dealer?' · 庄':'')+(bots.includes(i)?' ♟':'')+' · '+n+'张'
+    if(i===g.turn && !ended(g) && g.phase!=='pause') countdown(label)
     const row=document.createElement('div')
     row.className='play'
     const play=g.trick.find(t=>t.seat===i)
@@ -109,13 +222,6 @@ function display(){
   }
   const task={trump:'选择主花色',bury:'扣底 8 张',play:g.trick.length?'跟 '+g.trick[0].cards.length+' 张':'领出'}[g.phase]
   notice.textContent=g.phase==='pause'?nameOf(g.turn)+' 赢得本墩 · '+g.gain+' 分':(active?'请':nameOf(g.turn)+' 正在')+task
-  if(room && g.phase!=='pause'){
-    const time=document.createElement('small')
-    let remaining=30
-    time.textContent='30 秒'
-    controls.append(time)
-    clock=setInterval(()=>{time.textContent=Math.max(0,--remaining)+' 秒'},1000)
-  }
   const local={...g,hands:{[me]:g.hand}}
   const select=g.phase==='bury'||g.phase==='play'
   const hint=()=>S.suggest(local)
@@ -136,6 +242,7 @@ function display(){
     if(active && g.trick.length && g.hand.filter(x=>S.group(g,x)===S.group(g,g.trick[0].cards[0])).length>=g.trick[0].cards.length &&
       S.group(g,id)!==S.group(g,g.trick[0].cards[0])) el.classList.add('dim')
     el.onclick=()=>{
+      sound.note(picked.includes(id)?440:740,0,.09)
       picked=picked.includes(id)?picked.filter(x=>x!==id):picked.concat(id)
       highlight()
     }
@@ -153,6 +260,8 @@ function display(){
 }
 function start(previous){
   modal.close()
+  sound.unlock()
+  auto=false
   game=S.deal(previous)
   update()
 }
@@ -170,15 +279,20 @@ function schedule(){
     return
   }
   const robot=bots.includes(game.turn) || auto
-  if(robot || room) timer=setTimeout(()=>send(S.suggest(game)),robot?720:30000)
+  // Switching auto-play or re-rendering the hand never extends the turn.
+  const left=Math.max(0,deadline-performance.now())
+  timer=setTimeout(()=>send(S.suggest(game)),robot?Math.min(720,left):left)
 }
 function update(){
+  if(ended(game)) auto=false
   revision++
+  deadline=performance.now()+turnMs
   bots=[1,2,3].filter(i=>!room?.slots[i])
   state=S.view(game,0)
   room?.slots.forEach((c,i)=>{
     if(c?.open) c.send({state:S.view(game,i),seat:i,bots,revision})
   })
+  sound.event(state)
   display()
   schedule()
 }
@@ -200,6 +314,7 @@ function waiting(){
   dialog('房号 '+room.code,'已到 '+(count+1)+' / 4 人 · 将房号告诉朋友',[begin,button('解散房间',()=>exit())])
 }
 function connect(host,code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)){
+  sound.unlock()
   const id='xt-sj-v1-'+code
   let peer
   try{peer=new Peer(host?id:undefined)}
@@ -225,6 +340,8 @@ function connect(host,code=String(10000000+crypto.getRandomValues(new Uint32Arra
       state=msg.state
       bots=msg.bots
       revision=msg.revision
+      deadline=performance.now()+turnMs
+      sound.event(state)
       display()
     })
   })
