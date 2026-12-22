@@ -438,11 +438,27 @@ footer{height:72px}footer .avatar{width:44px}.seat{gap:8px}
   :is(#mode,#difficulty) button{font-size:13px}
   #kittyLabel.wild-label{padding:2px 4px;font-size:11px}
 }
+#launch{display:flex;gap:10px;justify-content:center}
+#launch button{min-width:0;width:min(39vw,180px);letter-spacing:1px;font-size:17px;padding:12px 6px}
+@media(orientation:landscape) and (max-height:650px){
+ #launch{gap:5px}
+ #launch button{font-size:14px;width:16vw;padding:8px 1px}
+ .lobby #welcome{column-gap:2vw}
+}
+dialog{max-height:92dvh;overflow:auto}
+.review{text-align:left;border-top:1px solid #ffffff30;padding:8px 0;font-size:14px;color:var(--gold)}
+.review div{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;color:#def0e9}
+.review span{background:#fffaf0;color:#182a2b;font:bold 14px/26px sans-serif;padding:0 4px;border-radius:4px}
+.review .ruby{color:#bd2c22}.review .gold{background:var(--gold)}
+.roomCode{font-size:30px;letter-spacing:4px;color:var(--gold)}
+#code{width:55%;padding:10px 4px;border-radius:8px;font-size:16px;text-align:center}
+#modal #joinRoom{min-width:65px}
+#tools [hidden]{display:none}
 </style>
 </head>
 <body class="lobby">
 <header>
-<div class="row"><span class="logo">♠</span><h1>闲庭斗地主</h1><span class="version">单机版</span></div>
+<div class="row"><span class="logo">♠</span><h1>闲庭斗地主</h1><span class="version">单机 · 好友房</span></div>
 <nav>
 <button id="install" aria-label="添加到手机桌面"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>安装<span>到桌面</span></button>
 <button id="music" aria-label="背景音乐"><svg viewBox="0 0 24 24"><path d="M9 17V6L21 3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/><path class="slash" d="M3 3l18 18"/></svg><span>音乐</span></button>
@@ -465,7 +481,7 @@ footer{height:72px}footer .avatar{width:44px}.seat{gap:8px}
       <div><button>简单</button><button>困难</button><button>大师</button></div>
     </div>
   </div>
-  <button id="start" class="action">开始游戏</button>
+  <div id="launch"><button id="start" class="action">单机开局</button><button id="online" class="action secondary">好友对战</button></div>
 </section>
 <div class="kitty"><div class="backs" id="kitty"></div><span id="kittyLabel">底牌</span></div>
 <div class="seat bot" id="seat1"></div><div class="seat bot" id="seat2"></div>
@@ -493,6 +509,7 @@ footer{height:72px}footer .avatar{width:44px}.seat{gap:8px}
 </footer>
 </main>
 <dialog id="modal"></dialog>
+<script defer src="./peerjs.min.js"></script>
 <script>
 'use strict'
 const $ = id => document.getElementById(id)
@@ -830,6 +847,7 @@ function sayLine(seat,index){
   announce(text,seat)
 }
 function react(seat,index,delay){
+  if(room) return
   clearTimeout(replyTimer)
   $('chat').disabled=true
   showChat(false)
@@ -922,8 +940,9 @@ function deal(message='请叫分，竞选地主'){
   advance(message)
 }
 function bid(value){
+  if(guest()) return sendTurn({bid:value})
   const g=game
-  announce(['不叫','一分','两分','三分'][value],g.turn)
+  announceTurn(['不叫','一分','两分','三分'][value])
   g.say[g.turn]=value ? value+' 分' : '不叫'
   if(value){
     g.bid=value
@@ -944,8 +963,9 @@ function bid(value){
   advance()
 }
 function play(move){
+  if(guest()) return sendTurn(move?{cards:move.cards,type:move.type,high:move.high}:{pass:true})
   const g=game, i=g.turn
-  announce(movePhrase(move),i)
+  announceTurn(movePhrase(move))
   if(move){
     g.hands[i]=g.hands[i].filter(id=>!move.cards.includes(id))
     g.played.push(...move.cards)
@@ -993,6 +1013,7 @@ function finish(){
   g.auto=false
   clearChat()
   $('chat').disabled=true
+  broadcast()
   const landWon=g.turn===g.land
   if(landWon && g.plays.every((n,i)=>i===g.land || !n)) g.spring='春天'
   if(!landWon && g.plays[g.land]===1) g.spring='反春'
@@ -1005,11 +1026,13 @@ function finish(){
   if(won) record.wins++
   save()
   render(names[g.turn]+' 出完了牌')
+  $('modal').close()
   popup(won?'本局胜利':'本局失利',`<h2>${delta>0?'+':''}${delta} 分</h2>
     <p>${landWon?'地主':'农民'}获胜 · 你的身份是${factor===2?'地主':'农民'}<br>
     底分 ${g.bid} × 倍数 ${g.mult} × 身份系数 ${factor} = ${Math.abs(delta)} 分<br>
     炸弹及王炸 ${g.bombs} 次${g.spring?' · '+g.spring+' ×2':''}</p>
-    <p>累计积分 ${record.points}　${record.wins} 胜 ${record.games-record.wins} 负</p>`,'再来一局',()=>deal(),'查看牌桌')
+    <p>累计积分 ${record.points}　${record.wins} 胜 ${record.games-record.wins} 负</p>
+    ${review(g)}`,guest()?'等待房主再开':'再来一局',()=>{if(!guest()) deal()},'查看牌桌')
 }
 function bidStrength(hand,level,wild){
   const strength=hand.reduce((sum,id)=>sum+Math.max(0,rank(id)-10),0)
@@ -1484,14 +1507,23 @@ function advance(message){
   pausedTime=null
   selected=new Set()
   hint=0
-  legal=g.phase==='play'?options(g.hands[g.turn],g.last,g.wild):[]
+  broadcast()
+  legal=g.phase==='play' && (!guest() || !g.turn)?options(g.hands[g.turn],g.last,g.wild):[]
   if(g.turn){
     message=names[g.turn]+(g.phase==='bid'?' 正在叫分…':' 正在思考…')
   }else if(g.auto){
     message=promptText()
   }
+  if(room){
+    $('auto').hidden=$('chat').hidden=true
+    document.querySelector('.version').textContent='房间 '+room.code
+    if(g.turn) message=names[g.turn]+(g.phase==='bid'?' 正在叫分…':' 正在出牌…')
+  }
   render(message || promptText())
-  scheduleTurn()
+  if(guest() || remoteTurn() || (room && !g.turn)){
+    deadline=performance.now()+turnDuration
+    roomClock()
+  }else scheduleTurn()
 }
 function promptText(){
   if(game.auto) return game.phase==='bid'?'托管中 · 自动叫分':'托管中 · 自动出牌'
@@ -1616,7 +1648,7 @@ function render(message){
   })
   const actions=$('actions')
   actions.replaceChildren()
-  if(g.phase==='done') actions.append(button('再来一局',()=>deal()))
+  if(g.phase==='done') actions.append(guest()?button('退出房间',()=>leaveRoom()):button('再来一局',()=>deal()))
   else if(!g.turn && !g.auto){
     if(g.phase==='bid'){
       for(let i=0;i<=3;i++) actions.append(button(i?i+' 分':'不叫',()=>bid(i),!i))
@@ -1662,8 +1694,8 @@ $('hand').onclick=e=>{
   if(el && !e.detail) toggle(el,!selected.has(+el.dataset.id))
 }
 function popup(title,html,action,fn,cancel){
-  clearTimeout(timer)
-  if(game?.phase==='play') pausedTime=Math.max(0,deadline-performance.now())
+  if(!room) clearTimeout(timer)
+  if(!room && game?.phase==='play') pausedTime=Math.max(0,deadline-performance.now())
   const modal=$('modal')
   modal.innerHTML='<h2>'+title+'</h2>'+html
   if(!persistent) modal.innerHTML+='<p id="storage">浏览器未允许存储，积分仅在当前页面有效。</p>'
@@ -1672,7 +1704,7 @@ function popup(title,html,action,fn,cancel){
   modal.showModal()
 }
 $('modal').onclose=()=>{
-  if(game && !$('modal').open && (pausedTime!==null || (game.phase==='bid' && (game.turn || game.auto)))){
+  if(!room && game && !$('modal').open && (pausedTime!==null || (game.phase==='bid' && (game.turn || game.auto)))){
     const remaining=pausedTime
     pausedTime=null
     scheduleTurn(remaining ?? turnDuration)
@@ -1715,18 +1747,18 @@ $('install').onclick=async()=>{
     <p>${status}</p>`,'知道了')
 }
 $('rules').onclick=()=>popup('玩法与积分',`
-<p><strong>叫分</strong>　你先叫分，最高分者成为地主并获得三张底牌。3 分直接当选，全不叫则重发。</p>
-<p><strong>出牌</strong>　地主先出，依次为你、阿橘、小柴，任一农民先出完则两人同赢。点选或滑选手牌，提示可循环切换。连续两家不出，重新领出。</p>
+<p><strong>叫分</strong>　单机由你先叫分，好友房由房主先叫分，最高分者成为地主并获得三张底牌。3 分直接当选，全不叫则重发。</p>
+<p><strong>出牌</strong>　地主先出，按自己、左侧、右侧的顺序轮转，任一农民先出完则两人同赢。点选或滑选手牌，提示可循环切换。连续两家不出，重新领出。</p>
 <p><strong>癞子模式</strong>　每局随机选一个普通点数做癞子，金色牌可代替 3 到 2，不能代替大小王。全是癞子时按原点数出。顺子、连对、飞机的主体最高到 A。</p>
 <p>选牌后看金色牌上的替代点数。出现 ↻ 时点牌型可切换出法。炸弹从大到小为王炸、纯癞炸（四张癞子）、硬炸（无癞子）、软炸（癞子补成）。同类比点数，每次翻倍。</p>
 <p><strong>机器人</strong>　简单会规划手牌、配合队友。困难会试打多种出牌顺序，大师还会参考各家的过牌记录推测余牌，并在残局搜索取胜路线。机器人只能看到自己的手牌和公开信息。</p>
 <p><strong>托管</strong>　按困难档策略代你叫分和出牌。可随时取消，每局结算时自动关闭。</p>
-<p><strong>倒计时</strong>　每人每次有 30 秒选牌。跟牌超时自动不出，领出超时自动打出最小的单张。查看规则或确认重开时暂停计时。</p>
+<p><strong>倒计时</strong>　每人每次有 30 秒选牌。跟牌超时自动不出，领出超时自动打出最小的单张。单机查看规则时暂停计时。好友房叫分也限时 30 秒，超时不叫，查看规则时继续计时。</p>
 <p><strong>牌型</strong>　单、对、三张、三带一或一对、顺子（至少五张）、连对（至少三对）、飞机（可带等量单张或对子）、四带二单或两对。单张翅膀可成对。连牌不含 2 和王。</p>
 <p>大王 ＞ 小王 ＞ 2 ＞ A … 3。同牌型同长度比主体大小，炸弹压普通牌，王炸最大。</p>
 <p><strong>积分</strong>　每位农民输赢叫分 × 倍数，地主输赢双倍。炸弹、王炸各翻倍。农民均未出牌时地主胜为春天，地主只出一次时农民胜为反春，各翻倍。</p>
 <p>积分从 0 开始，可为负。只统计完成的牌局，自动保存在当前浏览器。</p>`,'知道了')
-$('restart').onclick=()=>popup('重新开局？','<p>本局作废，不计入积分和胜负记录。</p>','选择头像',showWelcome,'继续游戏')
+$('restart').onclick=()=>room?popup('退出好友房？',room.host?'<p>离开将解散房间。</p>':'<p>离开后由机器人接手。</p>','退出房间',()=>leaveRoom(),'继续游戏'):popup('重新开局？','<p>本局作废，不计入积分和胜负记录。</p>','选择头像',showWelcome,'继续游戏')
 function updateSound(){
   $('waves').setAttribute('d',record.sound?'M16 8q4 4 0 8M19 5q7 7 0 14':'M17 9l5 6m0-6-5 6')
   $('sound').setAttribute('aria-pressed',record.sound)
@@ -1760,7 +1792,7 @@ function showWelcome(){
   clearChat()
   silence()
   game=null
-  document.querySelector('.version').textContent='单机版'
+  document.querySelector('.version').textContent='单机 · 好友房'
   document.body.classList.add('lobby')
   selectPortrait(record.avatar)
 }
@@ -1802,6 +1834,183 @@ $('start').onclick=()=>{
   document.body.classList.remove('lobby')
   deal()
 }
+// The host runs the same rules and clock as a solo game. Send each guest
+// a rotated view with only their own cards until the round ends.
+let room=null
+const guest=()=>room && !room.host
+const remoteTurn=()=>room?.host && room.seats[game.turn]
+function leaveRoom(message){
+  const old=room
+  room=null
+  clearTimeout(old?.timeout)
+  old?.peer.destroy()
+  $('modal').close()
+  names.splice(0,3,'我','阿橘','小柴')
+  $('auto').hidden=$('chat').hidden=false
+  showWelcome()
+  if(message) popup('好友房', '<p>'+message+'</p>','知道了')
+}
+function lobbyDialog(title,html){
+  popup(title,html,'退出房间',()=>leaveRoom())
+}
+$('modal').oncancel=e=>{
+  if(room && !game){e.preventDefault();leaveRoom()}
+}
+$('online').onclick=()=>{
+  popup('好友对战',`<p>房主选择玩法，2 人可加机器人，3 人直接对战。请保持页面在前台，房主离开会解散房间。</p>
+    <button class="action" id="createRoom">创建${record.mode}房</button>
+    <p>已有房间号</p><input id="code" inputmode="numeric" maxlength="8" placeholder="输入 8 位房间号" aria-label="房间号">
+    <button class="action" id="joinRoom">加入</button>
+    <p>仅与信任的朋友分享房号。通过 PeerJS 公共服务建立连接，对方可能看到你的网络地址。</p>`,'返回')
+  $('createRoom').onclick=()=>connectRoom(true)
+  $('joinRoom').onclick=()=>{
+    const code=$('code').value.trim()
+    if(/^\d{8}$/.test(code)) connectRoom(false,code)
+    else {$('code').value='';$('code').focus()}
+  }
+}
+function connectRoom(host,code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)){
+  enableAudio()
+  if(!window.Peer || !navigator.onLine){
+    popup('暂时无法联网','<p>请检查网络并刷新游戏，仍可单机游玩。</p>','返回')
+    return
+  }
+  lobbyDialog('正在连接','<p>正在建立好友房连接…</p>')
+  const id='xtddz-v1-'+code
+  let peer
+  try{peer=new Peer(host?id:undefined)}
+  catch{popup('无法连接','<p>请用支持 WebRTC 的浏览器打开游戏。</p>','返回');return}
+  const r=room={host,code,peer,seats:[null,null,null],revision:0}
+  const fail=()=>{if(room===r) leaveRoom('连接失败，请检查网络、房间号或房间是否已满。')}
+  r.timeout=setTimeout(fail,18000)
+  peer.on('error',()=>{if(!game && !r.seats.some(Boolean)) fail()})
+  peer.on('open',()=>{
+    if(room!==r) return
+    if(host){
+      clearTimeout(r.timeout)
+      waiting()
+      return
+    }
+    const c=r.link=peer.connect(id,{reliable:true,serialization:'json'})
+    c.on('close',()=>{if(room===r) leaveRoom('房主已离开或连接中断。')})
+    c.on('error',fail)
+    c.on('data',msg=>{
+      if(room!==r || !msg) return
+      clearTimeout(r.timeout)
+      if(msg.wait) lobbyDialog('房间 '+code,'<p>已加入，等待房主开始游戏。</p>')
+      else if(msg.state && msg.revision>r.revision) receiveTable(msg)
+    })
+  })
+  peer.on('connection',c=>{
+    c.on('open',()=>{
+      if(room!==r || !host || game || r.seats[1] && r.seats[2]){c.close();return}
+      const seat=r.seats[1]?2:1
+      r.seats[seat]=c
+      c.send({wait:true})
+      waiting()
+      c.on('data',msg=>{
+        if(room!==r || r.seats[seat]!==c || !game || game.turn!==seat || msg?.revision!==r.revision) return
+        if(game.phase==='bid'){
+          if(Number.isInteger(msg.bid) && (msg.bid===0 || msg.bid>game.bid && msg.bid<=3)) bid(msg.bid)
+        }else if(game.phase==='play'){
+          if(msg.pass && game.last) return play(null)
+          const ids=msg.cards
+          if(!Array.isArray(ids) || !ids.length || ids.length>20 || new Set(ids).size!==ids.length ||
+             !ids.every(id=>game.hands[seat].includes(id))) return
+          const move=patterns(ids,game.wild).find(m=>m.cards.length===ids.length && m.type===msg.type &&
+            m.high===msg.high && beats(m,game.last))
+          if(move) play(move)
+        }
+      })
+      c.on('close',()=>{
+        if(room!==r || r.seats[seat]!==c) return
+        r.seats[seat]=null
+        names[seat]='机器人'
+        if(!game) waiting()
+        else if(game.turn===seat && game.phase!=='done') advance()
+      })
+    })
+  })
+}
+function waiting(){
+  const count=room.seats.filter(Boolean).length
+  lobbyDialog('好友房 · '+record.mode,`<p>将房间号告诉朋友</p><strong class="roomCode">${room.code}</strong><p>已到 ${count+1} / 3 人 · ${count?'可以开始游戏':'等待朋友加入'}</p>`)
+  $('modal').append(button(count===1?'加机器人开局':'开始对战',()=>{
+    $('modal').close()
+    for(const i of [1,2]) names[i]=room.seats[i]?'好友'+i:'机器人'
+    $('start').click()
+  },false,!count))
+}
+function announceTurn(phrase){
+  announce(phrase,game.turn)
+  if(room?.host) room.voice={phrase,seat:game.turn}
+}
+function broadcast(){
+  if(!room?.host) return
+  const g=game, revision=++room.revision
+  room.seats.forEach((c,seat)=>{
+    if(!c?.open) return
+    const rotate=a=>[a[seat],a[(seat+1)%3],a[(seat+2)%3]]
+    const local=i=>i<0?-1:(i+3-seat)%3
+    const hands=rotate(g.hands).map((h,i)=>!i || g.phase==='done'?h:Array(h.length).fill(null))
+    const state={hands,phase:g.phase,turn:local(g.turn),land:local(g.land),owner:local(g.owner),
+      kitty:g.phase==='bid'?[]:g.kitty,wild:g.wild,bid:g.bid,last:g.last,say:rotate(g.say),
+      plays:rotate(g.plays),mult:g.mult,bombs:g.bombs,auto:false,spring:''}
+    const voice=room.voice && {phrase:room.voice.phrase,seat:local(room.voice.seat)}
+    c.send({state,revision,voice,bot:local(room.seats.findIndex((v,i)=>i>0&&!v)),hostSeat:local(0)})
+  })
+  room.voice=null
+}
+function receiveTable(msg){
+  const g=msg.state
+  if(!['bid','play','done'].includes(g.phase) || ![0,1,2].includes(g.turn) ||
+    !Array.isArray(g.hands) || g.hands.length!==3 || !Array.isArray(g.say) || g.say.length!==3 ||
+    !Array.isArray(g.plays) || !Array.isArray(g.kitty) || g.kitty.length>3) return
+  // Only render bounded card values, numbers and short Chinese action labels.
+  const valid=id=>Number.isInteger(id)&&id>=0&&id<54
+  if(![g.turn,g.land,g.owner,g.wild,g.bid,g.mult,g.bombs].every(Number.isSafeInteger) ||
+    !g.say.every(v=>typeof v==='string' && /^[\u4e00-\u9fff0-9 ]{0,10}$/.test(v)) ||
+    !g.kitty.every(valid) || !g.hands.every((h,i)=>h.length<=20 && h.every(id=>valid(id)||i&&id===null)) ||
+    (g.last && (!g.last.cards.every(valid)||!Object.values(g.last.as||{}).every(valid)))) return
+  clearTimeout(timer)
+  if(!game || game.phase==='done'){
+    $('modal').close()
+    document.body.classList.remove('lobby')
+    startMusic()
+  }
+  g.spring=''
+  g.auto=false
+  if(msg.voice && [0,1,2].includes(msg.voice.seat) && /^[一-龥0-9]{1,10}$/.test(msg.voice.phrase)){
+    announce(msg.voice.phrase,msg.voice.seat)
+  }
+  game=g
+  room.revision=msg.revision
+  for(const i of [1,2]) names[i]=i===msg.bot?'机器人':i===msg.hostSeat?'房主':'好友'
+  if(g.phase==='done') finish()
+  else advance()
+}
+function sendTurn(data){
+  if(room.link.open) room.link.send({...data,revision:room.revision})
+}
+function roomClock(){
+  if(!game || game.phase==='done') return
+  const left=Math.max(0,deadline-performance.now())
+  $('clock').hidden=false
+  $('clock').textContent=Math.ceil(left/1000)
+  $('clock').style.setProperty('--progress',left/300+'%')
+  $('clock').classList.toggle('urgent',left<5000)
+  if(left<=0){
+    if(!guest()) game.phase==='bid'?bid(0):play(game.last?null:legal.find(m=>m.type==='单张' && m.cards.includes(game.hands[game.turn].at(-1))))
+    return
+  }
+  timer=setTimeout(roomClock,Math.min(1000,left))
+}
+function review(g){
+  const row=(title,ids)=>`<div class="review"><b>${title}</b><div>${ids.length?ids.map(id=>
+    `<span class="${rank(id)===g.wild?'gold':id%2?'ruby':''}">${label(id)}</span>`).join(''):'已出完'}</div></div>`
+  return row('地主底牌',g.kitty)+g.hands.map((h,i)=>row(names[i]+' · '+(i===g.land?'地主':'农民')+' · '+h.length+' 张',h)).join('')
+}
+
 window.addEventListener('resize',()=>{if(game) layout()})
 updateSound()
 updateMusic()

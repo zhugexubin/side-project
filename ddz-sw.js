@@ -1,5 +1,5 @@
 const cacheName='xianting-ddz-v1'
-const assets=['doudizhu.html','doudizhu.webmanifest','ddz-180.png','ddz-192.png','ddz-512.png']
+const assets=['doudizhu.html','peerjs.min.js','doudizhu.webmanifest','ddz-180.png','ddz-192.png','ddz-512.png']
 const urls=assets.map(path=>new URL(path,self.location.href).href)
 
 self.addEventListener('install',event=>{
