@@ -25,15 +25,20 @@ function callName(engine,g,m){
   if(/^\d+张$/.test(type)) return countName(n)
   return type
 }
+// Keep the count and rank in one utterance. Isolated rank syllables
+// (especially 2, 3 and A) lose their ending when synthesized on their own.
+function rankCall(n,point){
+  return countName(n)+'二 三 四 五 六 七 八 九 十 钩 圈 凯 尖 小王 大王'.split(' ')[point]
+}
 function callParts(engine,g,m){
   const name=callName(engine,g,m)
   if(!engine.sameRankOnly || !m.cards.length) return [name]
   if(engine===Baohuang && m.cards.length===1 && m.cards[0]===53) return ['皇牌']
   if(m.type==='挂王' || m.type==='挂2'){
     const count=m.cards.filter(id=>engine.rank(id)===m.point).length
-    return [countName(count),'点'+m.point,m.type]
+    return [rankCall(count,m.point),m.type]
   }
-  const parts=m.cards.length>=4?[name,'点'+m.point]:[name]
+  const parts=[m.cards.length>=4?rankCall(m.cards.length,m.point):name]
   if(m.natural && g.duel) parts.push('够级')
   return parts
 }
@@ -55,19 +60,29 @@ const sound=(()=>{
     sources.clear()
     voiceEnd=0
   }
-  function speak(parts,seat){
+  function voiceLeft(){
+    return ctx && ctx.state==='running'?Math.max(0,(voiceEnd-ctx.currentTime)*1000):0
+  }
+  function balance(){
+    const playing=state && !document.hidden
+    const duck=sources.size>0
+    const fade=duck ? .018 : .09
+    music.gain.setTargetAtTime(playing && enabled.music?(duck ? .055 : .24):0,ctx.currentTime,fade)
+    fx.gain.setTargetAtTime(playing && enabled.fx?(duck ? .20 : 1):0,ctx.currentTime,fade)
+  }
+  function speak(parts,seat,clear=false){
     if(!enabled.voice || document.hidden) return
     const current=session
 
     const fallback=()=>{
       if(current!==session || !enabled.voice || document.hidden || !window.speechSynthesis) return
       const text=parts.map(key=>{
-        if(key.startsWith('点')) return Baohuang.ranks[Number(key.slice(1))]
+        if(key==='挂2') return '挂二'
         return key.replace(/^(单张|对子|三张)(\d+)$/,(_,type,index)=>type+'三 四 五 六 七 八 九 十 钩 圈 凯 尖 二 小王 大王'.split(' ')[index])
-      }).join('')
+      }).join('，')
       const phrase=new SpeechSynthesisUtterance(text)
       phrase.lang='zh-CN'
-      phrase.rate=1.2
+      phrase.rate=clear?1:1.2
       speechSynthesis.speak(phrase)
     }
     queue=queue.then(async()=>{
@@ -82,26 +97,28 @@ const sound=(()=>{
       }))
       if(current!==session || !enabled.voice || document.hidden) return
       if(ctx.state!=='running') return fallback()
-      const rate=[1.12,1.23,1.05,1.17,1.1,1.2][seat]
+      const rate=clear?[1,1.03,.96,1.01,.98,1.04][seat]:[1.12,1.23,1.05,1.17,1.1,1.2][seat]
       for(const buffer of buffers){
         const src=ctx.createBufferSource()
         src.buffer=buffer
         src.playbackRate.value=rate
         src.connect(ctx.destination)
         const start=Math.max(ctx.currentTime,voiceEnd)
-        voiceEnd=start+buffer.duration/rate
+        voiceEnd=start+buffer.duration/rate+(clear ? .09 : 0)
         sources.add(src)
-        src.onended=()=>sources.delete(src)
+        src.onended=()=>{
+          if(sources.delete(src) && !sources.size) balance()
+        }
         src.start(start)
       }
+      balance()
     }).catch(fallback)
   }
   function mix(){
     if(!state || document.hidden || !enabled.voice) hush()
     if(!ctx) return
     const playing=state && !document.hidden
-    music.gain.setTargetAtTime(playing && enabled.music ? .24 : 0,ctx.currentTime,.06)
-    fx.gain.setTargetAtTime(playing && enabled.fx?1:0,ctx.currentTime,.01)
+    balance()
     if(!playing || !enabled.music || loading || track) return
     loading=true
     fetch('./xianting.mp3').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
@@ -143,8 +160,8 @@ const sound=(()=>{
   function event(g){
     if(g.trick.length){
       const last=g.trick.at(-1)
-      if(S!==Shengji || !ended(g)) speak(callParts(S,g,last),last.seat)
-    }else if(g.number===1) hush()
+      if(S!==Shengji || !ended(g)) speak(callParts(S,g,last),last.seat,!!S.sameRankOnly)
+    }else if(g.number===1 && !S.sameRankOnly) hush()
     if(g.phase==='trump' || (g.order && g.number===1 && !g.trick.length)){
       mix()
       for(let i=0;i<7;i++) note(650+i*50,i*.055,.085,.06,105)
@@ -154,7 +171,11 @@ const sound=(()=>{
     }else if(ended(g)){
       const win=S===Gouji?g.delta[me%2]>0:S===Baohuang?g.result===(S.royal(g,me)?1:-1):g.next%2===me%2
       const tune=S===Gouji && !g.delta[me%2]?[523,659,523]:win?[523,659,784,1047]:[494,440,330]
-      tune.forEach((hz,i)=>note(hz,i*.15,.56,.09))
+      // The final rank must be audible before the result melody starts.
+      const playTune=()=>tune.forEach((hz,i)=>note(hz,i*.15,.56,.09))
+      if(S.sameRankOnly && enabled.voice){
+        queue.then(()=>setTimeout(()=>{if(state===g && ended(g)) playTune()},voiceLeft()+60))
+      }else playTune()
     }else if(g.trick.length){
       const n=Math.min(4,g.trick.at(-1).cards.length)
       for(let i=0;i<n;i++) note(440+i*120,i*.04,.12,.105,70)
@@ -185,7 +206,7 @@ const sound=(()=>{
   }
   document.addEventListener('visibilitychange',mix)
   document.addEventListener('click',()=>{if(state) unlock()},true)
-  return {unlock,mix,event,note}
+  return {unlock,mix,event,note,voiceLeft}
 })()
 
 function button(text,fn,primary=false){
@@ -790,7 +811,13 @@ function schedule(){
   const robot=bots.includes(game.turn) || auto
   // Switching auto-play or re-rendering the hand never extends the turn.
   const left=Math.max(0,deadline-performance.now())
-  timer=setTimeout(()=>send(S.suggest(game)),robot?Math.min(720,left):left)
+  function actWhenReady(){
+    // Wait for the spoken rank or suffix without extending the turn.
+    const wait=robot && S.sameRankOnly?Math.min(sound.voiceLeft(),deadline-performance.now()):0
+    if(wait>10) timer=setTimeout(()=>send(S.suggest(game)),wait)
+    else send(S.suggest(game))
+  }
+  timer=setTimeout(actWhenReady,robot?Math.min(720,left):left)
 }
 function update(){
   if(ended(game)) auto=false
