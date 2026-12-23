@@ -133,17 +133,30 @@ const Shengji=(()=>{
     const cheap=(a,b)=>cost(a)-cost(b)
     if(g.phase==='trump'){
       const counts=[0,0,0,0]
-      hand.forEach(id=>{if(rank(id)<13) counts[suit(id)]++})
+      for(const id of hand){
+        if(rank(id)>=13) continue
+        counts[suit(id)]+=rank(id)===g.level?1:4
+      }
+      for(const [id] of pairs(hand)) if(rank(id)<13) counts[suit(id)]+=3
       return counts.indexOf(Math.max(...counts))
     }
     const ordered=hand.slice().sort(cheap)
-    if(g.phase==='bury') return ordered.slice(0,8)
+    if(g.phase==='bury'){
+      // Keep pairs and side-suit winners, prefer creating a void to
+      // discarding low cards from several long suits.
+      const paired=new Set(pairs(hand).flat())
+      const size=[0,0,0,0,0]
+      for(const id of hand) size[group(g,id)]++
+      const discard=id=>cost(id)+size[group(g,id)]*2+20*paired.has(id)+18*(strength(g,id)===11)
+      return ordered.sort((a,b)=>discard(a)-discard(b)).slice(0,8)
+    }
     if(!g.trick.length){
       for(let n=Math.floor(hand.length/2);n>0;n--){
         const options=runs(g,ordered,n)
         if(options.length) return options[0]
       }
-      return ordered.slice(0,1)
+      const ace=ordered.find(id=>group(g,id)!==4 && strength(g,id)===11)
+      return [ace??ordered[0]]
     }
     const lead=g.trick[0].cards,n=lead.length
     const same=ordered.filter(id=>group(g,id)===group(g,lead[0]))
@@ -151,7 +164,9 @@ const Shengji=(()=>{
     const source=same.length?same:ordered.filter(id=>group(g,id)===4)
     const combinations=n===1?source.map(id=>[id]):runs(g,source,n/2)
     if(!ally){
-      const win=combinations.find(c=>value(g,c,lead)>value(g,best.cards,lead))
+      const target=value(g,best.cards,lead)
+      const win=combinations.filter(c=>value(g,c,lead)>target)
+        .sort((a,b)=>value(g,a,lead)-value(g,b,lead))[0]
       if(win) return win
     }
     const {longest}=required(g,same,n)

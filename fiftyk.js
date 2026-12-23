@@ -83,15 +83,10 @@ const FiftyK=(()=>{
     }
     return rated.sort((a,b)=>a.cost-b.cost)
   }
+  const strategy=typeof module!=='undefined'?require('./strategy.js'):TableStrategy
   function suggest(g){
     const v=g.hand?g:view(g,g.turn)
-    const best=hints(v)[0]
-    if(!best) return []
-    if(v.last && best.cards.length!==v.hand.length){
-      if(v.last.seat%2===v.turn%2) return []
-      if(best.power && v.pot<10 && v.sizes[v.last.seat]>4 && v.hand.length>7) return []
-    }
-    return best.cards
+    return strategy.choose(v,hints(v),rank,moves,i=>i%2===v.turn%2)
   }
   function take(g){
     const winner=g.last.seat

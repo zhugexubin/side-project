@@ -81,15 +81,11 @@ const Baohuang=(()=>{
     const cost=m=>m.high+20*(m.type==='挂王')-m.cards.length*4
     return moves(g,g.hand).filter(m=>beats(m,g.last)).sort((a,b)=>cost(a)-cost(b))
   }
+  const strategy=typeof module!=='undefined'?require('./strategy.js'):TableStrategy
   function suggest(g){
     const v=g.hand?g:view(g,g.turn)
-    const best=hints(v)[0]
-    if(!best) return []
-    if(v.last && best.cards.length<v.hand.length){
-      const ally=v.guard!==null && royal(v,v.turn)===royal(v,v.last.seat)
-      if(ally || (v.guard===null && v.turn!==v.emperor && v.last.seat!==v.emperor && best.high>=13)) return []
-    }
-    return best.cards
+    if(choices(v,v.hand).length) return v.hand.slice()
+    return strategy.choose(v,hints(v),rank,moves,i=>v.guard!==null && royal(v,i)===royal(v,v.turn))
   }
   function act(g,input){
     if(g.phase!=='play') return false

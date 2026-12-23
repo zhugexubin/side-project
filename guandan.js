@@ -172,14 +172,10 @@ const Guandan=(()=>{
     }
     return [...unique.values()].sort((a,b)=>a.cost-b.cost)
   }
+  const strategy=typeof module!=='undefined'?require('./strategy.js'):TableStrategy
   function suggest(g){
-    const local=g.hand?g:view(g,g.turn)
-    const best=hints(local)[0]
-    if(!best) return []
-    if(best.cards.length===local.hand.length) return best.cards
-    if(g.last && g.last.seat%2===g.turn%2) return []
-    if(g.last && best.power && local.sizes[g.last.seat]>6 && local.hand.length>9) return []
-    return best.cards
+    const v=g.hand?g:view(g,g.turn)
+    return strategy.choose(v,hints(v),rank,moves,i=>i%2===v.turn%2,wild)
   }
   const group=(g,id)=>rank(id)===g.level?4:suit(id)
   return {moves,beats,group,ranks,suits,face,suit,rank,wild,choices,hints,deal,view,act,collect,suggest,exchange}

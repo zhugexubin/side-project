@@ -320,6 +320,7 @@ function gdHistory(){
 const sortModes=new Map([[FiftyK,0],[Gouji,0],[Baohuang,0],[Guandan,0],[Shengji,0]])
 let resizeHand
 window.addEventListener('resize',()=>resizeHand?.())
+window.addEventListener('fontchange',()=>resizeHand?.())
 function paintSelection(){
   for(const el of $('hand').querySelectorAll('.card')){
     const on=picked.includes(Number(el.dataset.id))
@@ -399,7 +400,9 @@ function renderRack(g,select,refresh){
     const tail=Math.max(0,Math.min(cell*.98,(budget-strip*levels)/rows.length))
     hand.style.setProperty('--strip',strip+'px')
     hand.style.setProperty('--tail',tail+'px')
-    hand.style.setProperty('--rank',Math.max(11,Math.min(28,strip*.81,cell*.435))+'px')
+    const scale=Number(document.documentElement.style.getPropertyValue('--text-scale'))||1
+    const rankSize=Math.min(28,strip*.81,cell*.435)*scale
+    hand.style.setProperty('--rank',Math.max(11,Math.min(34,strip*.93,cell*.445,rankSize))+'px')
     for(const cards of rows){
       const row=document.createElement('div')
       row.className='rackRow piles'

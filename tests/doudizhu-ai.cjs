@@ -74,6 +74,7 @@ test('advanced levels lead a stopper before the last combination',()=>{
 test('a farmer can force a win by leading 3 to the other farmer with one card left',()=>{
   // Even with the landlord down to one, either unseen card beats 3.
   const state={land:2,next:1,other:1,unseen:'49'}
+  assert.equal(choose('困难','38',state).high,0)
   assert.equal(choose('大师','38',state).high,0)
   assert.equal(choose('大师','38',{...state,kitty:'9'}).high,0)
 })

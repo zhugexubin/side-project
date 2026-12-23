@@ -80,7 +80,7 @@ main:after{inset:24px calc(1.6vw + 6px) 100px;border-color:#dec08033}
 #hand{bottom:clamp(97px,13vh,140px);display:flex;align-items:flex-end;justify-content:center;user-select:none;touch-action:none}
 .card{position:relative;padding:0;flex:none;display:block;background:linear-gradient(125deg,#fff,#fffdf6 75%,#f4efdf);color:#18242b;border-radius:7%;border:1px solid #c9c4b7;box-shadow:0 3px 6px #001a1a50;aspect-ratio:.71;font-family:Arial,sans-serif;letter-spacing:-1px;container-type:inline-size}
 .red{color:#cf342b}
-.corner{position:absolute;top:5%;left:5%;font-size:29cqw;font-weight:bold;line-height:1;text-align:center}
+.corner{position:absolute;top:5%;left:5%;font-size:min(35cqw,calc(29cqw * var(--text-scale,1)));font-weight:bold;line-height:1;text-align:center}
 .corner small{display:block;font:29cqw/.95 Georgia,serif}
 .pip{position:absolute;right:9%;bottom:6%;font:64cqw/1 Georgia,serif}
 .joker{font-size:20cqw;writing-mode:vertical-rl;letter-spacing:0}
@@ -352,7 +352,7 @@ footer{height:72px}footer .avatar{width:44px}.seat{gap:8px}
   #hand .card{width:var(--card-width);margin-top:0;transform:none}
   #hand .card+.card{margin-left:calc(var(--step) - var(--card-width))}
   #hand .chosen{transform:translateY(-11px)}
-  #hand .corner:not(.joker),#hand .corner small{font-size:min(35cqw,calc(var(--step)*.8))}
+  #hand .corner:not(.joker),#hand .corner small{font-size:min(calc(35cqw * var(--text-scale,1)),calc(var(--step)*.8),40cqw)}
   #hand .card:not(:last-child) .pip{display:none}
   footer{height:var(--foot)}
   footer .avatar{width:calc(var(--foot) - 14px)}
@@ -541,6 +541,7 @@ main.settled{display:flex;flex-direction:column;align-items:center;justify-conte
 </footer>
 </main>
 <dialog id="modal"></dialog>
+<script src="preferences.js"></script>
 <script defer src="./peerjs.min.js"></script>
 <script>
 'use strict'
@@ -1490,7 +1491,7 @@ function* planMoves(g,moves,level){
   const choices=[]
   const best=tacticalMove(table,moves,level,choices)
   if(level==='简单') return best
-  if(level==='大师' && table.hand.length+table.unseen.length<=11 && table.hand.length<=7){
+  if(table.hand.length+table.unseen.length<=(level==='大师'?11:8) && table.hand.length<=7){
     const result=endgame(table,moves,best)
     if(result!==undefined) return result
   }

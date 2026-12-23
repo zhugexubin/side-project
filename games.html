@@ -531,6 +531,16 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
 @media(max-width:700px){
  #table.gj #bar button.deal{font-size:11px;padding:3px 5px}
 }
+@media(orientation:landscape) and (max-width:670px){
+ #table.bh .seat b,#table.bh .turnClock{padding-inline:2px;font-size:min(2vw,calc(11px * var(--text-scale,1)))}
+ #table.bh .turnClock{margin-left:2px}
+}
+#hall .tile{min-height:calc(104px * var(--text-scale,1))}
+#music{line-height:1;font-size:18px}
+@media(max-height:760px) and (orientation:portrait),(max-height:540px) and (orientation:landscape){
+ #hall .tile{min-height:calc(82px * var(--text-scale,1))}
+ #hall .tile .fan{align-self:center}
+}
 </style>
 <header><strong id="brand">♠ 闲庭牌社</strong><nav><button id="voice">报牌</button><button id="music">♫</button><button id="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="previous"  hidden>上墩</button><button id="back" hidden>回大厅</button><button id="rules"><span></span>规则</button></nav></header>
 <main id="hall">
@@ -571,6 +581,8 @@ body:has(#table:not([hidden])) header{background:#043f32da;border-color:#7beab62
 </main>
 <main id="table" hidden><div id="bar"></div><section id="field"></section><div id="notice" role="status"></div><div id="controls"></div><section id="rack" aria-label="我的手牌"><div id="tools"></div><div id="hand"></div></section></main>
 <dialog id="modal"></dialog>
+<script src="preferences.js"></script>
+<script src="strategy.js"></script>
 <script src="fiftyk.js"></script>
 <script src="gouji.js"></script>
 <script src="baohuang.js"></script>

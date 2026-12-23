@@ -86,10 +86,11 @@ const Gouji=(()=>{
       15*m.cards.filter(id=>rank(id)!==m.point).length-(m.natural&&!g.opened[g.turn]?6:0)
     return moves(g,g.hand).filter(m=>beats(m,g.last)).sort((a,b)=>cost(a)-cost(b))
   }
+  const strategy=typeof module!=='undefined'?require('./strategy.js'):TableStrategy
   function suggest(g){
     const v=g.hand?g:view(g,g.turn)
-    if(v.last && v.last.seat%2===v.turn%2) return []
-    return hints(v)[0]?.cards??[]
+    if(choices(v,v.hand).length) return v.hand.slice()
+    return strategy.choose(v,hints(v),rank,moves,i=>i%2===v.turn%2)
   }
   function nextLive(g,i){
     do i=(i+1)%6
