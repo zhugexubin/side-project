@@ -225,6 +225,7 @@ function dialog(title,message,actions){
   if(!modal.open) modal.showModal()
 }
 function exit(message){
+  window.Garden?.reset()
   resizeHand=null
   const old=room
   room=game=state=null
@@ -239,7 +240,7 @@ function exit(message){
   $('previous').hidden=$('table').hidden=$('back').hidden=true
   $('hall').hidden=false
   selectGame(Shengji)
-  $('brand').textContent='♠ 闲庭牌社'
+  $('brand').textContent='♠ 游戏大厅'
   if(message) dialog('好友房',message,[button('返回大厅',()=>modal.close())])
 }
 $('back').onclick=()=>dialog('离开本局？',room?.host?'房主离开将解散房间。':'本局进度不会保存。',[button('继续',()=>modal.close()),button('离开',()=>exit(),true)])
@@ -644,14 +645,29 @@ function portrait(position){
     ['#fff2ce','#ffc145','<path d="M25 20Q15 1 31 14Q44 0 37 21" fill="#ed9125"/>','<path fill="#ff8425" d="M24 38L32 33L40 38L32 44Z"/>'],
     ['#ffebd4','#ee813e','<path fill="#ee813e" d="M10 32L7 6L27 18H37L57 6L54 32Z"/>','<path fill="white" d="M9 30Q25 30 32 42Q39 30 55 30Q55 56 32 56Q9 56 9 30"/>'],
     ['#d9f5f9','#fff','<g fill="#25353c"><circle cx="15" cy="16" r="11"/><circle cx="49" cy="16" r="11"/></g>','<g fill="#28353b"><ellipse cx="21" cy="32" rx="8" ry="9"/><ellipse cx="43" cy="32" rx="8" ry="9"/></g>'],
-    ['#ffe0e3','#ffeccd','<g fill="#ad6749"><ellipse cx="12" cy="29" rx="10" ry="17"/><ellipse cx="52" cy="29" rx="10" ry="17"/></g>','<ellipse cx="21" cy="31" rx="10" ry="12" fill="#d79466"/>']
-  ][position===5?1:position===4?3:position]
+    ['#ffe0e3','#ffeccd','<g fill="#ad6749"><ellipse cx="12" cy="29" rx="10" ry="17"/><ellipse cx="52" cy="29" rx="10" ry="17"/></g>','<ellipse cx="21" cy="31" rx="10" ry="12" fill="#d79466"/>'],
+    ['#ffeadf','#fffaf4','<g fill="#fffaf4"><ellipse cx="21" cy="16" rx="7" ry="16"/><ellipse cx="43" cy="16" rx="7" ry="16"/></g><path stroke="#ff9fa4" stroke-width="5" stroke-linecap="round" d="M21 7v10M43 7v10"/>',''],
+    ['#ffe8be','#ca915d','<g fill="#b5794b"><circle cx="14" cy="17" r="10"/><circle cx="50" cy="17" r="10"/></g>','<ellipse cx="32" cy="42" rx="13" ry="10" fill="#ffe8bf"/>']
+  ][position]
   el.innerHTML=`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="${bg}"/>${ears}<ellipse cx="32" cy="35" rx="23" ry="22" fill="${fur}"/>${mask}
-    <g fill="#29212a"><circle cx="22" cy="32" r="4"/><circle cx="42" cy="32" r="4"/>${position?'<ellipse cx="32" cy="39" rx="4" ry="3"/><path d="M27 43Q32 48 37 43" fill="none" stroke="#352c29" stroke-width="2"/>':''}</g>
-    <g fill="white"><circle cx="21" cy="31" r="1.6"/><circle cx="41" cy="31" r="1.6"/></g><g fill="#ff8686" opacity=".65"><ellipse cx="16" cy="40" rx="4" ry="2.5"/><ellipse cx="48" cy="40" rx="4" ry="2.5"/></g></svg>`
+    <g fill="#29212a"><g class="eyes"><circle cx="22" cy="32" r="4"/><circle cx="42" cy="32" r="4"/></g>${position?'<ellipse cx="32" cy="39" rx="4" ry="3"/><path d="M27 43Q32 48 37 43" fill="none" stroke="#352c29" stroke-width="2"/>':''}</g>
+    <g class="eyes" fill="white"><circle cx="21" cy="31" r="1.6"/><circle cx="41" cy="31" r="1.6"/></g><path class="smile" d="M18 33q4 -7 8 0m12 0q4 -7 8 0" stroke="#31242c" stroke-width="3" stroke-linecap="round" fill="none"/><g fill="#ff8686" opacity=".65"><ellipse cx="16" cy="40" rx="4" ry="2.5"/><ellipse cx="48" cy="40" rx="4" ry="2.5"/></g></svg>`
   return el
 }
 function display(){
+  drawTable()
+  const g=state, last=g.trick.at(-1)
+  const seat=last && document.querySelector('#field .s'+relative(last.seat))
+  const done=ended(g)
+  const won=done && (S===Gouji?g.delta[me%2]>0:S===Baohuang?g.result===(S.royal(g,me)?1:-1):g.next%2===me%2)
+  window.Garden?.turn({
+    deal:true,done,won,
+    move:last && [g.number,g.trick.length,last.seat,...last.cards].join('/'),
+    source:seat?.querySelector('.portrait'),row:seat?.querySelector('.play'),
+    big:last && (last.power || last.level || last.cards.length>=5)
+  })
+}
+function drawTable(){
   const g=state
   clearInterval(clock)
   picked=[]

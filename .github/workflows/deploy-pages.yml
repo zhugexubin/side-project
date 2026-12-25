@@ -31,7 +31,7 @@ jobs:
       - name: Prepare site files
         run: |
           mkdir -p _site
-          cp preferences.js strategy.js fiftyk.js gouji.js calls.js baohuang.js rack.js guandan.js games.html xianting.mp3 games.js shengji.js peerjs.min.js peerjs.LICENSE index.html doudizhu.html doudizhu.webmanifest ddz-sw.js ddz-*.png _site/
+          cp garden.css garden.svg garden.js preferences.js strategy.js fiftyk.js gouji.js calls.js baohuang.js rack.js guandan.js games.html xianting.mp3 games.js shengji.js peerjs.min.js peerjs.LICENSE index.html doudizhu.html doudizhu.webmanifest ddz-sw.js ddz-*.png _site/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

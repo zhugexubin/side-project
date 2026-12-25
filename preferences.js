@@ -44,8 +44,8 @@
   document.body.append(dialog)
   const open=document.createElement('button')
   open.id='textSize'
-  open.textContent='字号'
-  open.setAttribute('aria-label','设置全局字号')
+  open.textContent='设置'
+  open.setAttribute('aria-label','设置字号、桌布和动效')
   document.querySelector('header nav').prepend(open)
   open.onclick=()=>dialog.showModal()
   dialog.querySelector('#fontDone').onclick=()=>dialog.close()

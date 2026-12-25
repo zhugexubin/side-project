@@ -488,6 +488,7 @@ main.settled{display:flex;flex-direction:column;align-items:center;justify-conte
 </style>
 </head>
 <body class="lobby">
+<link rel="stylesheet" href="garden.css">
 <header>
 <div class="row"><span class="logo">♠</span><a href="games.html" style="color:var(--gold);text-decoration:none"><h1>‹ 大厅</h1></a><span class="version">闲庭牌社</span></div>
 <nav>
@@ -542,6 +543,7 @@ main.settled{display:flex;flex-direction:column;align-items:center;justify-conte
 </main>
 <dialog id="modal"></dialog>
 <script src="preferences.js"></script>
+<script src="garden.js"></script>
 <script defer src="./peerjs.min.js"></script>
 <script>
 'use strict'
@@ -619,7 +621,8 @@ function avatar(id){
   <rect x="26" y="76" width="48" height="40" rx="20" fill="${pet.shirt}"/>
   <rect x="10" y="22" width="80" height="64" rx="32" fill="${pet.fur}"/>
   <ellipse cx="50" cy="67" rx="28" ry="17" fill="#fff9e8" stroke="none"/>${pet.detail}
-  ${[32,68].map(x=>`<circle cx="${x}" cy="${eyeY}" r="4"/><circle cx="${x-1}" cy="${eyeY-2}" r="1.7" fill="white" stroke="none"/>`).join('')}
+  <g class="eyes">${[32,68].map(x=>`<circle cx="${x}" cy="${eyeY}" r="4"/><circle cx="${x-1}" cy="${eyeY-2}" r="1.7" fill="white" stroke="none"/>`).join('')}
+  </g><path class="smile" d="M26 ${eyeY}q6 -10 12 0m24 0q6 -10 12 0" fill="none" stroke-width="4"/>
   ${pet.mouth || mouth}
   <path stroke="#f39982" stroke-width="5" d="M24 64h5M71 64h5"/></g></svg>`
 }
@@ -1066,6 +1069,7 @@ function finish(){
     炸弹及王炸 ${g.bombs} 次${g.spring?' · '+g.spring+' ×2':''}</p>
     <p>累计积分 ${record.points}　${record.wins} 胜 ${record.games-record.wins} 负</p>
     <h3>未出的手牌</h3>${review(g)}`,guest()?'等待房主再开':'再来一局',()=>{if(!guest()) deal()},'查看剩牌')
+  window.Garden?.turn({done:true,won})
 }
 function bidStrength(hand,level,wild){
   const strength=hand.reduce((sum,id)=>sum+Math.max(0,rank(id)-10),0)
@@ -1694,6 +1698,11 @@ function render(message){
     }
   }
   layout()
+  if(!done) window.Garden?.turn({
+    deal:g.phase==='bid',move:g.last && [g.owner,...g.last.cards].join('/'),
+    source:$('seat'+g.owner)?.querySelector('.avatar'),row:$('played'),
+    big:g.last && (g.last.bomb || g.last.cards.length>=5)
+  })
 }
 let drag
 function toggle(el,on){
